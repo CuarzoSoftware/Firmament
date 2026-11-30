@@ -32,17 +32,23 @@ AppMenu::AppMenu() noexcept
 
     setAppName({});
 
-    // About / Settings / Quit target the active Heaven client, or the D-Bus actions of an
-    // unregistered app.
+    // About / Settings / Quit target the active Heaven client (with an activation token, so the
+    // window it shows gets focused), or the D-Bus actions of an unregistered app.
     m_about->onClicked = []{
         auto *firm { GetFirm() };
-        if (auto *c { firm->heaven->activeClient() }) c->about();
+        if (firm->heaven->activeClient())
+            firm->requestActivationToken([](const std::string &token){
+                if (auto *c { GetFirm()->heaven->activeClient() }) c->about(token);
+            });
         else if (firm->appActions->enabled("about")) firm->appActions->activate("about");
     };
 
     m_settings->onClicked = []{
         auto *firm { GetFirm() };
-        if (auto *c { firm->heaven->activeClient() }) c->settings();
+        if (firm->heaven->activeClient())
+            firm->requestActivationToken([](const std::string &token){
+                if (auto *c { GetFirm()->heaven->activeClient() }) c->settings(token);
+            });
         else if (firm->appActions->enabled("preferences")) firm->appActions->activate("preferences");
     };
 
@@ -51,8 +57,10 @@ AppMenu::AppMenu() noexcept
     m_quit->onClicked = []{
         auto *firm { GetFirm() };
         const auto &heaven { firm->heaven };
-        if (auto *c { heaven->activeClient() })
-            c->quit();
+        if (heaven->activeClient())
+            firm->requestActivationToken([](const std::string &token){
+                if (auto *c { GetFirm()->heaven->activeClient() }) c->quit(token); // e.g. an "unsaved changes" dialog
+            });
         else if (firm->appActions->enabled("quit"))
             firm->appActions->activate("quit");
         else if (const UInt32 pid { heaven->activeClientPid() }; pid != 0)

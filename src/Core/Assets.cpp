@@ -4,6 +4,10 @@
 #include <AssetBroker/ABCore.h>
 #include <Ream/RSurface.h>
 #include <Ream/RPass.h>
+#include <Ream/RCore.h>
+#include <Ream/RDevice.h>
+#include <drm_fourcc.h>
+#include <cstring>
 #include <cassert>
 
 std::shared_ptr<RImage> Assets::loadIcon(const std::string &icon, Int32 size) noexcept
@@ -69,9 +73,85 @@ void Assets::init() noexcept
     if (check) Log(CZInfo, "Found theme-check-symbolic icon for toggle");
     else       Log(CZError, "Failed to find theme-check-symbolic icon for toggle");
 
+    // Radio dot and mixed-state dash: drawn here (black, recolored like the check mark), the size
+    // of the check icon's artwork.
+    const auto drawGlyph = [](bool dot) -> std::shared_ptr<RImage> {
+        auto glyph { RSurface::Make(SkISize(48, 48), 1, true) };
+
+        if (!glyph)
+            return {};
+
+        auto glyphPass { glyph->beginPass(RPassCap::RPassCap_SkCanvas) };
+
+        if (!glyphPass)
+            return {};
+
+        auto *gc { glyphPass->getCanvas() };
+        gc->clear(SK_ColorTRANSPARENT);
+        SkPaint gp;
+        gp.setColor(SK_ColorBLACK);
+        gp.setAntiAlias(true);
+
+        if (dot)
+            gc->drawCircle(24.f, 24.f, 9.f, gp);
+        else
+            gc->drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(11.f, 21.f, 26.f, 6.f), 3.f, 3.f), gp);
+
+        glyphPass.reset();
+        return glyph->image();
+    };
+
+    radio = drawGlyph(true);
+    mixed = drawGlyph(false);
+
     caret = loadIcon("arrow-right", 48);
     if (caret) Log(CZInfo, "Found arrow-right icon for submenu");
     else       Log(CZError, "Failed to find arrow-right icon for submenu");
+}
+
+std::shared_ptr<RImage> Assets::imageFromPixels(const HNIconPixels &pixels) noexcept
+{
+    if (pixels.empty() || !pixels.valid())
+        return {};
+
+    auto ream { RCore::Get() };
+
+    if (!ream || !ream->mainDevice())
+        return {};
+
+    // The pixels are 0xAARRGGBB words: ARGB8888 in DRM terms. Swizzled to ABGR8888 if the device
+    // can't sample the former.
+    const auto &formats { ream->mainDevice()->textureFormats().formats() };
+    auto format { formats.find(DRM_FORMAT_ARGB8888) };
+    std::vector<UInt8> swizzled;
+    const UInt8 *data { pixels.data.data() };
+
+    if (format == formats.end())
+    {
+        format = formats.find(DRM_FORMAT_ABGR8888);
+
+        if (format == formats.end())
+            return {};
+
+        swizzled.resize(pixels.data.size());
+
+        for (size_t i = 0; i < pixels.data.size(); i += 4)
+        {
+            UInt32 argb;
+            std::memcpy(&argb, data + i, 4);
+            const UInt32 abgr { (argb & 0xFF00FF00) | ((argb & 0x00FF0000) >> 16) | ((argb & 0x000000FF) << 16) };
+            std::memcpy(swizzled.data() + i, &abgr, 4);
+        }
+
+        data = swizzled.data();
+    }
+
+    RPixelBufferInfo info {};
+    info.pixels = const_cast<UInt8*>(data);
+    info.stride = pixels.width * 4;
+    info.format = format->format();
+    info.size = SkISize::Make(Int32(pixels.width), Int32(pixels.height));
+    return RImage::MakeFromPixels(info, *format);
 }
 
 /* ---------------------------------- Scale specific images ---------------------------------- */

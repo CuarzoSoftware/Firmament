@@ -48,6 +48,9 @@
 #include <Heaven/Bar/HNWithIcon.h>
 #include <Heaven/Bar/HNWithShortcut.h>
 #include <Heaven/Bar/HNWithEnabled.h>
+#include <Heaven/Bar/HNWithVisible.h>
+#include <Core/Events/CZInputEvent.h>
+#include "firmament-xdg-activation-v1-client.h"
 
 static Firmament *_firm;
 
@@ -73,10 +76,42 @@ static std::string hnIcon(HNObject *o) noexcept
     return w ? w->icon() : std::string {};
 }
 
-static std::string hnShortcut(HNObject *o) noexcept
+static HNShortcut hnShortcut(HNObject *o) noexcept
 {
     auto *w { dynamic_cast<HNWithShortcut*>(o) };
-    return w ? w->shortcut() : std::string {};
+    return w ? w->shortcut() : HNShortcut {};
+}
+
+static bool hnVisible(HNObject *o) noexcept
+{
+    auto *w { dynamic_cast<HNWithVisible*>(o) };
+    return w ? w->visible() : true;
+}
+
+// Applies the object's icon pixels (if any) to its node or menu model.
+static void applyIconPixels(HNObject *o) noexcept
+{
+    auto *w { dynamic_cast<HNWithIcon*>(o) };
+
+    if (!w)
+        return;
+
+    if (o->type() == HNObject::Menu)
+    {
+        if (auto *m { MenuModel::From(o) })
+            m->setIconPixels(w->iconPixels(), w->isFlat());
+    }
+    else if (auto *n { static_cast<MenuItem*>(o->userData) }; n && o->type() != HNObject::Topbar)
+        n->setIconPixels(w->iconPixels(), w->isFlat());
+}
+
+// Forwards a click to the app, with an activation token so it can focus the window it opens.
+static void ClickWithToken(HNObject *o) noexcept
+{
+    GetFirm()->requestActivationToken([object = CZWeak<HNObject>(o)](const std::string &token){
+        if (object)
+            object->click(token);
+    });
 }
 
 static bool hnEnabled(HNObject *o) noexcept
@@ -438,7 +473,7 @@ static std::vector<MenuModel*> effectiveMenus(TopbarModel *src) noexcept
     if (auto *hn { src->hnTopbar() })
     {
         for (HNObject *child : hn->children())
-            if (auto *m { MenuModel::From(child) })
+            if (auto *m { MenuModel::From(child) }; m && m->visible())
                 menus.push_back(m);
     }
     else
@@ -564,37 +599,176 @@ void Firmament::setActiveTopbarItem(TopbarItem *item, const CZInputEvent *grab, 
         if (activeTopbarItem.get() == item && m_activeMenu)
             return; // already open
 
+        if (m_pendingTopbarItem.get() == item)
+            return; // already waiting for its app
+
         auto *tb { static_cast<TopbarSurface*>(item->scene()->window()) };
         closeControlPanel(); // A menu replaces it
         activeTopbarItem.reset(item);
         tb->setActiveItem(item);
 
-        // Firmament owns two topbar-menu surfaces and alternates between them, reparenting the
-        // activated menu's content into the free one for a smooth swap.
-        if (!m_menuA) m_menuA = std::make_unique<MenuSurface>();
-        if (!m_menuB) m_menuB = std::make_unique<MenuSurface>();
+        // Its menu is still the one shown (back from an item whose app didn't answer yet): keep it
+        if (m_activeMenu && m_activeMenu->mapped() && m_activeMenu->hostedContent() == item->menu->content())
+        {
+            m_topbarMenuRequest++;
+            m_pendingTopbarItem.reset();
+            return;
+        }
 
-        MenuSurface *next { m_activeMenu.get() == m_menuA.get() ? m_menuB.get() : m_menuA.get() };
+        const UInt64 request { ++m_topbarMenuRequest };
+        m_pendingTopbarItem.reset();
 
-        m_prevMenu = m_activeMenu;
-        m_activeMenu.reset(next);
+        if (!grab)
+            grab = &AKApp::Get()->pointer().history().button;
 
-        next->host(item->menu);
-        next->beforeMap = [this]{
-            if (m_prevMenu)
-                m_prevMenu->setMapped(false);
-        };
+        // An app's menu: let the app update it first (e.g. a "recent files" submenu), then open it.
+        // The previous menu (if any) stays open meanwhile, so switching menus doesn't flicker.
+        if (auto *hn { item->menu->hnMenu() })
+        {
+            m_pendingTopbarItem.reset(item);
+            auto grabCopy { std::static_pointer_cast<CZInputEvent>(std::shared_ptr<CZEvent>(grab->copy())) };
 
-        // The keyboard is grabbed (see MenuSurface::keyboardKeyEvent())
-        next->openUnder(tb, item, grab ? grab : &AKApp::Get()->pointer().history().button, selectFirst);
+            hn->aboutToShow([this, request, grabCopy, selectFirst, weakItem = CZWeak<TopbarItem>(item), weakMenu = CZWeak<HNMenu>(hn)]{
+                if (request != m_topbarMenuRequest || !weakItem || activeTopbarItem.get() != weakItem.get())
+                {
+                    // Superseded (another menu, or closed): balance the aboutToShow()
+                    if (weakMenu)
+                        weakMenu->closed();
+                    return;
+                }
+
+                m_pendingTopbarItem.reset();
+                openTopbarMenu(weakItem.get(), grabCopy.get(), selectFirst);
+            });
+            return;
+        }
+
+        openTopbarMenu(item, grab, selectFirst);
         return;
     }
 
-    // Close.
+    // Close (also drops a menu waiting for its app).
+    m_topbarMenuRequest++;
+    m_pendingTopbarItem.reset();
+
     if (m_activeMenu)
         m_activeMenu->setMapped(false);
 
     hideTopbarOutline();
+}
+
+void Firmament::openTopbarMenu(TopbarItem *item, const CZInputEvent *grab, bool selectFirst) noexcept
+{
+    if (!item || !item->menu || !item->scene() || !item->scene()->window())
+        return;
+
+    auto *tb { static_cast<TopbarSurface*>(item->scene()->window()) };
+
+    // Firmament owns two topbar-menu surfaces and alternates between them, reparenting the
+    // activated menu's content into the free one for a smooth swap.
+    if (!m_menuA) m_menuA = std::make_unique<MenuSurface>();
+    if (!m_menuB) m_menuB = std::make_unique<MenuSurface>();
+
+    MenuSurface *next { m_activeMenu.get() == m_menuA.get() ? m_menuB.get() : m_menuA.get() };
+
+    m_prevMenu = m_activeMenu;
+    m_activeMenu.reset(next);
+
+    next->host(item->menu);
+    next->beforeMap = [this]{
+        if (m_prevMenu)
+            m_prevMenu->setMapped(false);
+    };
+
+    // The keyboard is grabbed (see MenuSurface::keyboardKeyEvent())
+    next->openUnder(tb, item, grab, selectFirst);
+}
+
+namespace
+{
+    struct ActivationTokenRequest
+    {
+        std::function<void(const std::string &)> done;
+    };
+
+    void ActivationTokenDone(void *data, xdg_activation_token_v1 *token, const char *string)
+    {
+        std::unique_ptr<ActivationTokenRequest> request { static_cast<ActivationTokenRequest*>(data) };
+        xdg_activation_token_v1_destroy(token);
+        // Louvre answers refused requests with this placeholder: no token then
+        const bool valid { string && string[0] && std::strcmp(string, "INVALID_TOKEN") != 0 };
+        Log(CZDebug, CZLN, "Activation token for the click: {}", valid ? "granted" : "refused");
+
+        if (request->done)
+            request->done(valid ? string : "");
+    }
+
+    const xdg_activation_token_v1_listener ActivationTokenListener { ActivationTokenDone };
+}
+
+void Firmament::afterActivationTokens(std::function<void()> fn) noexcept
+{
+    if (!fn)
+        return;
+
+    if (m_activationTokenRequests == 0)
+        fn();
+    else
+        m_afterActivationTokens.push_back(std::move(fn));
+}
+
+void Firmament::requestActivationToken(std::function<void(const std::string &)> callback) noexcept
+{
+    m_activationTokenRequests++;
+
+    auto done = [this, callback = std::move(callback)](const std::string &token){
+        if (callback)
+            callback(token);
+
+        if (--m_activationTokenRequests == 0)
+        {
+            auto queued { std::move(m_afterActivationTokens) };
+            m_afterActivationTokens.clear();
+
+            for (auto &fn : queued)
+                fn();
+        }
+    };
+
+    auto app { MApp::Get() };
+    wl_surface *surface { nullptr };
+
+    // Any of our mapped surfaces: the compositor relates the token to the input event, not to it
+    for (MScreen *s : marco->screens())
+        if (auto *tb { static_cast<TopbarSurface*>(s->userData) }; tb && tb->wlSurface())
+        {
+            surface = tb->wlSurface();
+            break;
+        }
+
+    const auto &button { AKApp::Get()->pointer().history().button };
+    const auto &key { AKApp::Get()->keyboard().history().key };
+    const UInt32 serial { std::max(button.serial, key.serial) };
+
+    if (!app || !app->wl.activation || !app->wl.seat || serial == 0)
+    {
+        done({});
+        return;
+    }
+
+    auto *request { new ActivationTokenRequest { std::move(done) } };
+    auto *token { xdg_activation_v1_get_activation_token(app->wl.activation) };
+    xdg_activation_token_v1_add_listener(token, &ActivationTokenListener, request);
+    xdg_activation_token_v1_set_serial(token, serial, app->wl.seat);
+
+    if (surface)
+        xdg_activation_token_v1_set_surface(token, surface);
+
+    // The app the click is for, so the compositor knows who will use it
+    if (heaven && !heaven->activeClientAppId().empty())
+        xdg_activation_token_v1_set_app_id(token, heaven->activeClientAppId().c_str());
+
+    xdg_activation_token_v1_commit(token);
 }
 
 void Firmament::toggleControlPanel(TopbarSurface *topbar, const CZInputEvent *grab) noexcept
@@ -729,15 +903,35 @@ void Firmament::initHeaven() noexcept
         if (o->type() == HNObject::Menu) { if (auto *m { MenuModel::From(o) }) m->setIconName(hnIcon(o)); }
         else if (auto *n { itemNode(o) }) n->setIconName(hnIcon(o));
     });
+    heaven->onObjectIconPixelsChanged.subscribe(this, [](HNObject *o){ applyIconPixels(o); });
+    heaven->onObjectIconFlatChanged.subscribe(this, [](HNObject *o){
+        if (auto *w { dynamic_cast<HNWithIcon*>(o) }; w && !w->iconPixels().empty())
+            applyIconPixels(o);
+    });
     heaven->onObjectShortcutChanged.subscribe(this, [](HNObject *o){
         if (auto *n { itemNode(o) }) n->setShortcut(hnShortcut(o));
+    });
+    heaven->onObjectVisibleChanged.subscribe(this, [this](HNObject *o){
+        if (o->type() == HNObject::Menu)
+        {
+            if (auto *m { MenuModel::From(o) })
+                m->setVisible(hnVisible(o));
+
+            // A top-level menu of the bar shown now
+            reRenderIfActive(ParentOf(o));
+        }
+        else if (auto *n { itemNode(o) })
+            n->setHidden(!hnVisible(o));
+    });
+    heaven->onToggleStyleChanged.subscribe(this, [](HNToggle *t){
+        if (auto *n { dynamic_cast<Toggle*>(itemNode(t)) }) n->setStyle(t->style());
     });
     heaven->onObjectEnabledChanged.subscribe(this, [](HNObject *o){
         if (o->type() == HNObject::Menu) { if (auto *m { MenuModel::From(o) }) m->setEnabled(hnEnabled(o)); }
         else if (auto *n { itemNode(o) }) n->setEnabled(hnEnabled(o));
     });
     heaven->onToggleCheckedChanged.subscribe(this, [](HNToggle *t){
-        if (auto *n { itemNode(t) }) n->setChecked(t->checked());
+        if (auto *n { dynamic_cast<Toggle*>(itemNode(t)) }) n->setState(t->state());
     });
 
     heaven->onObjectParentChanged.subscribe(this, [this](HNObject *o){
@@ -772,23 +966,29 @@ void Firmament::onObjectCreated(HNObject *o) noexcept
         n->setIconName(hnIcon(o));
         n->setShortcut(hnShortcut(o));
         n->setEnabled(hnEnabled(o));
-        n->onClicked = [o]{ o->click(); };
+        n->setHidden(!hnVisible(o));
+        n->onClicked = [o]{ ClickWithToken(o); };
         o->userData = static_cast<MenuItem*>(n);
+        applyIconPixels(o);
         break;
     }
     case HNObject::Toggle:
     {
+        auto *t { static_cast<HNToggle*>(o) };
         auto *n { new Toggle(hnTitle(o)) };
         n->setShortcut(hnShortcut(o));
-        n->setChecked(static_cast<HNToggle*>(o)->checked());
+        n->setStyle(t->style());
+        n->setState(t->state());
         n->setEnabled(hnEnabled(o));
-        n->onClicked = [o]{ o->click(); };
+        n->setHidden(!hnVisible(o));
+        n->onClicked = [o]{ ClickWithToken(o); };
         o->userData = static_cast<MenuItem*>(n);
         break;
     }
     case HNObject::Divider:
     {
         auto *n { new Divider(hnTitle(o)) };
+        n->setHidden(!hnVisible(o));
         o->userData = static_cast<MenuItem*>(n);
         break;
     }

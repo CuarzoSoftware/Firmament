@@ -20,6 +20,7 @@ public:
 
     void setText(const std::string &text) noexcept override;
     void setIconName(const std::string &iconName) noexcept override;
+    void setIconPixels(const HNIconPixels &pixels, bool flat) noexcept override;
     void setEnabled(bool enabled) noexcept override;
     bool enabled() const noexcept override { return m_enabled; }
     void setHover(bool hover) noexcept override;
@@ -33,6 +34,10 @@ public:
 
 private:
     void applyColors() noexcept;
+    void updateIcon() noexcept;
+    std::string m_iconName;
+    std::shared_ptr<RImage> m_pixelsImage; ///< From HNIconPixels (preferred over m_iconName)
+    bool m_pixelsFlat { false };
     bool m_hover { false };
     bool m_enabled { true };
 protected:

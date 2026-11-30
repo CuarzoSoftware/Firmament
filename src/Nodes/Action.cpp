@@ -50,10 +50,24 @@ void Action::setText(const std::string &text) noexcept
 
 void Action::setIconName(const std::string &iconName) noexcept
 {
-    if (iconName.empty())
-        return icon.reset();
+    m_iconName = iconName;
+    updateIcon();
+}
 
-    auto img { GetFirm()->assets.loadIcon(iconName, Int32(MENU_ICON_SIZE * 2 * TOPBAR_MAX_SCALE)) };
+void Action::setIconPixels(const HNIconPixels &pixels, bool flat) noexcept
+{
+    m_pixelsImage = GetFirm()->assets.imageFromPixels(pixels);
+    m_pixelsFlat = flat;
+    updateIcon();
+}
+
+void Action::updateIcon() noexcept
+{
+    // Pixels sent by the app first, then the themed icon
+    std::shared_ptr<RImage> img { m_pixelsImage };
+
+    if (!img && !m_iconName.empty())
+        img = GetFirm()->assets.loadIcon(m_iconName, Int32(MENU_ICON_SIZE * 2 * TOPBAR_MAX_SCALE));
 
     if (!img)
         return icon.reset();
@@ -65,19 +79,22 @@ void Action::setIconName(const std::string &iconName) noexcept
         icon->layout().setHeight(MENU_ICON_SIZE * m_uiScale);
         icon->setAlignment(CZAlignCenter);
         icon->setSizeMode(AKImageFrame::SizeMode::Contain);
-        icon->enableReplaceImageColor(true);
         icon->insertBefore(&text);
     }
 
+    // Themed icons are symbolic (tinted like the text); pixels keep their colors unless flat
+    icon->enableReplaceImageColor(!m_pixelsImage || m_pixelsFlat);
     GetFirm()->assets.show(*icon, img); // Sized for each screen's scale
 
     applyColors();
 }
 
-void Action::setShortcut(const std::string &sc) noexcept
+void Action::setShortcut(const HNShortcut &value) noexcept
 {
-    if (sc.empty())
+    if (value.empty())
         return shortcut.reset();
+
+    const std::string sc { value.toSymbols() };
 
     if (shortcut)
         shortcut->setText(sc);

@@ -2,6 +2,7 @@
 #include <Core/Firmament.h>
 #include <Core/Assets.h>
 #include <Nodes/Divider.h>
+#include <Nodes/MenuItemsContainer.h>
 #include <AK/Nodes/AKThreePatch.h>
 #include <AK/Nodes/AKText.h>
 #include <AK/AKTheme.h>
@@ -23,7 +24,6 @@ Divider::Divider(const std::string &title, AKNode *parent) noexcept : MenuItem(p
     line.setSideSrcRect(SkRect::MakeXYWH(0, 0, 2, 3));
     line.setCenterSrcRect(SkRect::MakeXYWH(3, 0, 1, 3));
     line.setOpacity(SkScalar(SkColorGetA(AKTheme::TertiaryLabel.light()))/255.f);
-    updateLine();
     applyUIScale();
 }
 
@@ -48,17 +48,6 @@ void Divider::setHover(bool hover) noexcept
     CZ_UNUSED(hover)
 }
 
-void Divider::siblingsChanged() noexcept
-{
-    // A plain (untitled) separator at the very top or bottom of the menu has nothing to separate,
-    // so hide it entirely (it then takes no layout space either).
-    const bool atEdge { parent() &&
-        (parent()->children().front() == this || parent()->children().back() == this) };
-
-    setVisible(!(atEdge && !text));
-    updateLine();
-}
-
 void Divider::pointerEnterEvent(const CZPointerEnterEvent &e)
 {
     AKContainer::pointerEnterEvent(e);
@@ -66,13 +55,12 @@ void Divider::pointerEnterEvent(const CZPointerEnterEvent &e)
 
 void Divider::setTitle(const std::string &title) noexcept
 {
-    if (title.empty())
-        return text.reset();
+    const bool hadTitle { text != nullptr };
 
-    if (text)
-    {
+    if (title.empty())
+        text.reset();
+    else if (text)
         text->setText(title);
-    }
     else
     {
         text = std::make_unique<AKText>(title, this);
@@ -80,9 +68,9 @@ void Divider::setTitle(const std::string &title) noexcept
         text->setFontStyle(SkFontStyle::Bold());
         text->setFontSize(9.f * m_uiScale);
     }
-}
 
-void Divider::updateLine() noexcept
-{
-    line.setVisible(parent() && parent()->children().front() != this && parent()->children().back() != this);
+    // Titled dividers are kept at the edges
+    if (hadTitle != (text != nullptr))
+        if (auto *container { dynamic_cast<MenuItemsContainer*>(parent()) })
+            container->refreshDividers();
 }

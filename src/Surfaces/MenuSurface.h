@@ -5,6 +5,7 @@
 #include <AK/Nodes/AKRoundSolidColor.h>
 #include <AK/AKTheme.h>
 #include <Core/Types.h>
+#include <Heaven/Bar/HNMenu.h>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -22,6 +23,10 @@ using namespace CZ;
  * shows one submenu at a time, alternating between them so that moving the pointer between items
  * swaps the visible submenu smoothly: the outgoing one is only unmapped once the incoming one is
  * about to become visible (via onWillMap / beforeMap).
+ *
+ * App (Heaven) menus are told when they're shown and closed (HNMenu::aboutToShow() and closed()):
+ * submenus wait for the app's answer before opening (Firmament does the same for topbar menus), and
+ * the surface sends closed() when it unmaps.
  *
  * Keyboard (a topbar menu grabs it, its submenus get the keys through it): Up/Down select the
  * previous/next item, Right (or Enter) opens a submenu and selects its first item, Left (or Escape)
@@ -78,7 +83,11 @@ private:
     void selectFirst() noexcept;
 
     bool m_activating { false };
-    void openSubMenu(SubMenu *item) noexcept;
+
+    /// Opens @p item's submenu (after its app updated it, for app menus). @p selectFirst: entered
+    /// with the keyboard (its first item gets selected).
+    void openSubMenu(SubMenu *item, bool selectFirst = false) noexcept;
+    void showSubMenu(SubMenu *item, bool selectFirst) noexcept;
     void closeSubMenu() noexcept;
     void refreshSize() noexcept;
 
@@ -87,6 +96,12 @@ private:
     float m_uiScale { 1.f };
 
     CZWeak<MenuItemsContainer> m_hostedContent; ///< The menu content currently reparented into us.
+    CZWeak<CZ::HNBarAPI::HNMenu> m_hostedHNMenu;              ///< Its app menu, if it's one.
+    CZWeak<CZ::HNBarAPI::HNMenu> m_shownHNMenu;               ///< The app menu shown while mapped (told when closed).
+
+    // Submenu waiting for its app (see openSubMenu()), and a counter that invalidates late answers.
+    CZWeak<SubMenu> m_pendingSubMenu;
+    UInt64 m_subMenuRequest { 0 };
 
     // The two pooled submenu surfaces (lazy), and which is the open one / the one being replaced.
     std::unique_ptr<MenuSurface> m_subA, m_subB;

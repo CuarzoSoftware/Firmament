@@ -10,6 +10,16 @@ class MenuItemsContainer : public AKContainer
 public:
     MenuItemsContainer(AKNode *parent = nullptr) noexcept;
 
+    /**
+     * @brief Shows only the dividers that separate something.
+     *
+     * An untitled divider is hidden when no shown item precedes it (since the last shown divider)
+     * or none follows it, so hidden items, menus starting/ending with a divider or consecutive
+     * dividers never show stray lines. Titled dividers (section labels) stay, without their line
+     * at the edges. Called whenever items are added, removed or hidden.
+     */
+    void refreshDividers() noexcept;
+
     /// Applies a UI scale to the container and every item (also to items added later).
     void setUIScale(float scale) noexcept;
     float uiScale() const noexcept { return m_uiScale; }

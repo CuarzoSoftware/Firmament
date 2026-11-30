@@ -8,6 +8,8 @@
 #include <Marco/MApp.h>
 #include <Heaven/Bar/HNBar.h>
 #include <Core/CZTimer.h>
+#include <functional>
+#include <vector>
 #include <memory>
 
 struct sd_bus_slot;
@@ -53,6 +55,26 @@ public:
      * last button event if not set). @p selectFirst: opened with the keyboard.
      */
     void setActiveTopbarItem(TopbarItem *item = nullptr, const CZInputEvent *grab = nullptr, bool selectFirst = false) noexcept;
+
+    /**
+     * @brief Asks the compositor for an xdg-activation token tied to the user's latest click or key
+     *        press on Firmament, and calls @p done with it (an empty string if it can't).
+     *
+     * Passed along with the clicks forwarded to apps (see HNObject::click()), so the window an app
+     * opens or raises in response gets focused: the compositor would refuse it otherwise, since
+     * the input went to the bar. Ask while the menu is still mapped (the compositor checks that
+     * the event went to us). @p done may run later (one roundtrip), or right away on failure.
+     */
+    void requestActivationToken(std::function<void(const std::string &token)> done) noexcept;
+
+    /**
+     * @brief Runs @p fn once every requestActivationToken() in progress is done (right away if none).
+     *
+     * The clicks forwarded to apps wait for their token, while their menus close right away: telling
+     * the app its menu closed (HNMenu::closed()) through here keeps the click first, so an app that
+     * clears a menu when it closes still gets the click on its item.
+     */
+    void afterActivationTokens(std::function<void()> fn) noexcept;
 
     /// The keyboard: opens the next (@p direction 1) or previous (-1) menu of the bar.
     void moveActiveTopbarItem(int direction, const CZInputEvent *grab) noexcept;
@@ -123,6 +145,17 @@ private:
     void onScreenPlugged(MScreen &screen) noexcept;
     void onScreenUnplugged(MScreen &screen) noexcept;
     void initHeaven() noexcept;
+
+    /// Opens @p item's menu right away (see setActiveTopbarItem(), which may first wait for the app).
+    void openTopbarMenu(TopbarItem *item, const CZInputEvent *grab, bool selectFirst) noexcept;
+
+    UInt32 m_activationTokenRequests { 0 };
+    std::vector<std::function<void()>> m_afterActivationTokens;
+
+    /// Incremented by every topbar menu request, so an app's late answer to an older one is ignored.
+    UInt64 m_topbarMenuRequest { 0 };
+    /// The topbar item whose menu waits for its app (HNMenu::aboutToShow()), if any.
+    CZWeak<TopbarItem> m_pendingTopbarItem;
 
     void setActiveSource(TopbarModel *source) noexcept;
     void renderAllTopbars() noexcept;

@@ -54,10 +54,24 @@ void SubMenu::setText(const std::string &text) noexcept
 
 void SubMenu::setIconName(const std::string &iconName) noexcept
 {
-    if (iconName.empty())
-        return icon.reset();
+    m_iconName = iconName;
+    updateIcon();
+}
 
-    auto img { GetFirm()->assets.loadIcon(iconName, Int32(MENU_ICON_SIZE * 2 * TOPBAR_MAX_SCALE)) };
+void SubMenu::setIconPixels(const HNIconPixels &pixels, bool flat) noexcept
+{
+    m_pixelsImage = GetFirm()->assets.imageFromPixels(pixels);
+    m_pixelsFlat = flat;
+    updateIcon();
+}
+
+void SubMenu::updateIcon() noexcept
+{
+    // Pixels sent by the app first, then the themed icon
+    std::shared_ptr<RImage> img { m_pixelsImage };
+
+    if (!img && !m_iconName.empty())
+        img = GetFirm()->assets.loadIcon(m_iconName, Int32(MENU_ICON_SIZE * 2 * TOPBAR_MAX_SCALE));
 
     if (!img)
         return icon.reset();
@@ -69,10 +83,11 @@ void SubMenu::setIconName(const std::string &iconName) noexcept
         icon->layout().setHeight(MENU_ICON_SIZE * m_uiScale);
         icon->setAlignment(CZAlignCenter);
         icon->setSizeMode(AKImageFrame::SizeMode::Contain);
-        icon->enableReplaceImageColor(true);
         icon->insertBefore(&text);
     }
 
+    // Themed icons are symbolic (tinted like the text); pixels keep their colors unless flat
+    icon->enableReplaceImageColor(!m_pixelsImage || m_pixelsFlat);
     GetFirm()->assets.show(*icon, img); // Sized for each screen's scale
 
     applyColors();

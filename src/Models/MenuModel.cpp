@@ -15,7 +15,10 @@ MenuModel::MenuModel(HNMenu *hnMenu) noexcept : m_hnMenu(hnMenu)
         hnMenu->userData = this;
         m_title = hnMenu->title();
         m_iconName = hnMenu->icon();
+        m_iconPixels = hnMenu->iconPixels();
+        m_iconPixelsFlat = hnMenu->isFlat();
         m_enabled = hnMenu->enabled();
+        m_visible = hnMenu->visible();
     }
 }
 
@@ -77,7 +80,10 @@ SubMenu *MenuModel::subMenuItem() noexcept
     {
         m_subMenuItem = std::make_unique<SubMenu>(m_title);
         m_subMenuItem->setIconName(m_iconName);
+        if (!m_iconPixels.empty())
+            m_subMenuItem->setIconPixels(m_iconPixels, m_iconPixelsFlat);
         m_subMenuItem->setEnabled(m_enabled);
+        m_subMenuItem->setHidden(!m_visible);
         m_subMenuItem->submenu = this;
     }
     return m_subMenuItem.get();
@@ -112,6 +118,23 @@ void MenuModel::setIconName(const std::string &iconName) noexcept
 
     if (m_subMenuItem)
         m_subMenuItem->setIconName(iconName);
+}
+
+void MenuModel::setIconPixels(const HNIconPixels &pixels, bool flat) noexcept
+{
+    m_iconPixels = pixels;
+    m_iconPixelsFlat = flat;
+
+    if (m_subMenuItem)
+        m_subMenuItem->setIconPixels(pixels, flat);
+}
+
+void MenuModel::setVisible(bool visible) noexcept
+{
+    m_visible = visible;
+
+    if (m_subMenuItem)
+        m_subMenuItem->setHidden(!visible);
 }
 
 void MenuModel::setEnabled(bool enabled) noexcept

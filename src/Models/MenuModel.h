@@ -3,6 +3,7 @@
 
 #include <Core/Types.h>
 #include <Heaven/Bar/HNObject.h>
+#include <Heaven/HNIconPixels.h>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -36,7 +37,13 @@ public:
     void setTitle(const std::string &title) noexcept;
     const std::string &title() const noexcept { return m_title; }
     void setIconName(const std::string &iconName) noexcept;
+    void setIconPixels(const HNIconPixels &pixels, bool flat) noexcept;
     void setEnabled(bool enabled) noexcept;
+
+    /// Hidden by the app (see HNWithVisible): its submenu row is hidden and, if it's a top-level
+    /// menu, it's left out of the topbar (see Firmament::renderTopbar()).
+    void setVisible(bool visible) noexcept;
+    bool visible() const noexcept { return m_visible; }
 
     MenuItemsContainer *content() noexcept;      ///< The item rows (lazy-created); reparented into a MenuSurface when shown.
 
@@ -58,7 +65,10 @@ private:
     HNMenu *m_hnMenu;
     std::string m_title;
     std::string m_iconName;
+    HNIconPixels m_iconPixels;
+    bool m_iconPixelsFlat { false };
     bool m_enabled { true };
+    bool m_visible { true };
 
     std::unique_ptr<MenuItemsContainer> m_content;
     std::unordered_map<TopbarSurface*, std::unique_ptr<TopbarItem>> m_topbarItems;

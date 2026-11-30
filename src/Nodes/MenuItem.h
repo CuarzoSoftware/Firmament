@@ -3,6 +3,8 @@
 
 #include <AK/Nodes/AKContainer.h>
 #include <AK/Nodes/AKText.h>
+#include <Heaven/HNShortcut.h>
+#include <Heaven/HNIconPixels.h>
 #include <functional>
 #include <string>
 
@@ -21,13 +23,27 @@ public:
     MenuItem(AKNode *parent = nullptr) noexcept;
 
     virtual void setHover(bool hover) noexcept { CZ_UNUSED(hover) }
-    virtual void siblingsChanged() noexcept {}
 
     virtual void setText(const std::string &text) noexcept { CZ_UNUSED(text) }
     virtual void setIconName(const std::string &iconName) noexcept { CZ_UNUSED(iconName) }
-    virtual void setShortcut(const std::string &shortcut) noexcept { CZ_UNUSED(shortcut) }
+
+    /// Icon pixels sent by an app: shown instead of the named icon while set. @p flat: tinted with
+    /// the text color (a template image) instead of keeping its colors.
+    virtual void setIconPixels(const HNIconPixels &pixels, bool flat) noexcept { CZ_UNUSED(pixels) CZ_UNUSED(flat) }
+
+    /// Shown with symbols, e.g. "⇧⌘N" (strings are parsed, see HNShortcut::FromString()).
+    virtual void setShortcut(const HNShortcut &shortcut) noexcept { CZ_UNUSED(shortcut) }
     virtual void setEnabled(bool enabled) noexcept { CZ_UNUSED(enabled) }
     virtual void setChecked(bool checked) noexcept { CZ_UNUSED(checked) }
+
+    /**
+     * @brief Hides the item without removing it (an app hid it, see HNWithVisible).
+     *
+     * Not the same as AKNode::setVisible(): dividers also hide themselves when they have nothing to
+     * separate (see MenuItemsContainer::refreshDividers()), which takes hidden items into account.
+     */
+    void setHidden(bool hidden) noexcept;
+    bool hidden() const noexcept { return m_hidden; }
 
     /// Whether the item can be selected/activated. Disabled items are not hovered and do not get the
     /// selection outline. Defaults to true; interactive subclasses override it.
@@ -48,6 +64,7 @@ protected:
     /// Applies uiScale() to the item's sizes. Subclasses call the base and add theirs.
     virtual void applyUIScale() noexcept;
     float m_uiScale { 1.f };
+    bool m_hidden { false };
 };
 
 #endif // MENUITEM_H

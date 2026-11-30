@@ -5,6 +5,7 @@
 #include <Ream/RImage.h>
 #include <AssetBroker/ABIconKey.h>
 #include <AK/Nodes/AKImageFrame.h>
+#include <Heaven/HNIconPixels.h>
 #include <filesystem>
 #include <map>
 #include <tuple>
@@ -52,12 +53,20 @@ public:
      */
     void show(AKImageFrame &frame, std::shared_ptr<RImage> image) noexcept;
 
+    /**
+     * @brief An image from icon pixels sent by an app (see HNIconPixels), or nullptr if empty or
+     *        the pixels can't be uploaded.
+     */
+    std::shared_ptr<RImage> imageFromPixels(const HNIconPixels &pixels) noexcept;
+
     /// The provider show() uses for @p image (nullptr for nullptr).
     AKImageFrame::ImageProvider provider(std::shared_ptr<RImage> image) noexcept;
 
     std::shared_ptr<RImage> logo;          ///< System (Cuarzo) logo shown at the far left.
     std::shared_ptr<RImage> divider3Patch; ///< 3-patch line used by menu dividers.
     std::shared_ptr<RImage> check;         ///< Check mark used by toggles.
+    std::shared_ptr<RImage> radio;         ///< Dot used by checked radio toggles.
+    std::shared_ptr<RImage> mixed;         ///< Dash used by toggles in the mixed state.
     std::shared_ptr<RImage> caret;         ///< Right arrow used by submenu items.
 
 private:

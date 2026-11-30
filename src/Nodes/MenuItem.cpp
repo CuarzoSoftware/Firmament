@@ -1,4 +1,6 @@
 #include <Nodes/MenuItem.h>
+#include <Nodes/MenuItemsContainer.h>
+#include <Nodes/Divider.h>
 #include <Surfaces/MenuSurface.h>
 #include <Core/Firmament.h>
 #include <Core/Types.h>
@@ -18,6 +20,21 @@ void MenuItem::setUIScale(float scale) noexcept
 
     m_uiScale = scale;
     applyUIScale();
+}
+
+void MenuItem::setHidden(bool hidden) noexcept
+{
+    if (m_hidden == hidden)
+        return;
+
+    m_hidden = hidden;
+
+    // Dividers decide their own visibility from their siblings
+    if (!dynamic_cast<Divider*>(this))
+        setVisible(!hidden);
+
+    if (auto *container { dynamic_cast<MenuItemsContainer*>(parent()) })
+        container->refreshDividers();
 }
 
 void MenuItem::applyUIScale() noexcept

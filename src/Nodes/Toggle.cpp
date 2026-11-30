@@ -6,6 +6,8 @@
 #include <Core/Events/CZPointerButtonEvent.h>
 #include <AK/AKTheme.h>
 
+using CZ::HNBarAPI::HNToggle;
+
 Toggle::Toggle(const std::string &text, AKNode *parent) noexcept :
     MenuItem(parent),
     text(text, this),
@@ -20,7 +22,7 @@ Toggle::Toggle(const std::string &text, AKNode *parent) noexcept :
     // The icon's color is resolved per scheme (see applyColors())
     onColorSchemeChanged.subscribe(this, [this](CZColorScheme){ applyColors(); });
 
-    GetFirm()->assets.show(icon, GetFirm()->assets.check);
+    updateMark();
     icon.setAlignment(CZAlignCenter);
     icon.setSizeMode(AKImageFrame::SizeMode::Contain);
     icon.enableReplaceImageColor(true);
@@ -53,8 +55,33 @@ void Toggle::setText(const std::string &text) noexcept
 
 void Toggle::setChecked(bool checked) noexcept
 {
-    m_checked = checked;
-    icon.setOpacity(checked ? 1.f : 0.f); // The check mark's space stays when unchecked
+    setState(checked ? HNToggle::State::On : HNToggle::State::Off);
+}
+
+void Toggle::setState(HNToggle::State state) noexcept
+{
+    m_state = state;
+    updateMark();
+}
+
+void Toggle::setStyle(HNToggle::Style style) noexcept
+{
+    m_style = style;
+    updateMark();
+}
+
+void Toggle::updateMark() noexcept
+{
+    auto &assets { GetFirm()->assets };
+
+    if (m_state == HNToggle::State::Mixed)
+        assets.show(icon, assets.mixed);
+    else if (m_style == HNToggle::Style::Radio)
+        assets.show(icon, assets.radio);
+    else
+        assets.show(icon, assets.check);
+
+    icon.setOpacity(m_state == HNToggle::State::Off ? 0.f : 1.f); // The mark's space stays when unchecked
 }
 
 void Toggle::setEnabled(bool enabled) noexcept
@@ -65,10 +92,12 @@ void Toggle::setEnabled(bool enabled) noexcept
     applyColors();
 }
 
-void Toggle::setShortcut(const std::string &sc) noexcept
+void Toggle::setShortcut(const HNShortcut &value) noexcept
 {
-    if (sc.empty())
+    if (value.empty())
         return shortcut.reset();
+
+    const std::string sc { value.toSymbols() };
 
     if (shortcut)
         shortcut->setText(sc);

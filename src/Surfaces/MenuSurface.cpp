@@ -14,6 +14,8 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 #include <cassert>
 
+using CZ::HNBarAPI::HNMenu;
+
 MenuSurface::MenuSurface() noexcept
 {
     m_uiScale = 0.f;
@@ -34,11 +36,24 @@ MenuSurface::MenuSurface() noexcept
     // When this popup hides, drop its selection and close its open submenu. If it was the active
     // topbar menu (and nothing replaced it), Firmament hides the topbar item's selection outline.
     onMappedChanged.subscribe(this, [this]{
-        if (!mapped())
+        if (mapped())
         {
-            setActiveMenuItem(nullptr);
-            GetFirm()->onMenuUnmapped(this);
+            m_shownHNMenu = m_hostedHNMenu;
+            return;
         }
+
+        setActiveMenuItem(nullptr);
+
+        // Balances the aboutToShow() sent before it was shown. After the click that closed it, if
+        // any (it waits for its activation token)
+        if (m_shownHNMenu)
+            GetFirm()->afterActivationTokens([menu = m_shownHNMenu]{
+                if (menu)
+                    menu->closed();
+            });
+
+        m_shownHNMenu.reset();
+        GetFirm()->onMenuUnmapped(this);
     });
 }
 
@@ -56,6 +71,16 @@ void MenuSurface::host(MenuModel *menu) noexcept
         m_hostedContent->setParent(nullptr);
 
     m_hostedContent.reset(c);
+    m_hostedHNMenu.reset(menu ? menu->hnMenu() : nullptr);
+
+    // Swapped while still shown: the previous app menu is closed, the new one is shown
+    if (mapped())
+    {
+        if (m_shownHNMenu && m_shownHNMenu.get() != m_hostedHNMenu.get())
+            m_shownHNMenu->closed();
+
+        m_shownHNMenu = m_hostedHNMenu;
+    }
 
     if (c)
         c->setParent(this);
@@ -102,7 +127,7 @@ void MenuSurface::setOutlinePressed(bool pressed) noexcept
     menuItemOutline.setOpacity(pressed ? 0.8f : 1.f);
 }
 
-void MenuSurface::openSubMenu(SubMenu *item) noexcept
+void MenuSurface::openSubMenu(SubMenu *item, bool selectFirst) noexcept
 {
     MenuModel *model { item->submenu };
 
@@ -111,6 +136,49 @@ void MenuSurface::openSubMenu(SubMenu *item) noexcept
 
     // Already showing this submenu.
     if (subMenu && subMenu->hostedContent() == model->content())
+    {
+        if (selectFirst)
+            subMenu->selectFirst();
+        return;
+    }
+
+    // Already waiting for its app
+    if (m_pendingSubMenu.get() == item)
+        return;
+
+    const UInt64 request { ++m_subMenuRequest };
+    m_pendingSubMenu.reset();
+
+    // An app's menu: let the app update it first, then open it (the current submenu, if any, stays
+    // open meanwhile).
+    if (auto *hn { model->hnMenu() })
+    {
+        m_pendingSubMenu.reset(item);
+
+        hn->aboutToShow([request, selectFirst, weakSelf = CZWeak<MenuSurface>(this), weakItem = CZWeak<SubMenu>(item), weakMenu = CZWeak<HNMenu>(hn)]{
+            if (!weakSelf || request != weakSelf->m_subMenuRequest || !weakItem ||
+                weakSelf->activeMenuItem.get() != weakItem.get() || !weakSelf->mapped())
+            {
+                // Superseded (another item, or closed): balance the aboutToShow()
+                if (weakMenu)
+                    weakMenu->closed();
+                return;
+            }
+
+            weakSelf->m_pendingSubMenu.reset();
+            weakSelf->showSubMenu(weakItem.get(), selectFirst);
+        });
+        return;
+    }
+
+    showSubMenu(item, selectFirst);
+}
+
+void MenuSurface::showSubMenu(SubMenu *item, bool selectFirst) noexcept
+{
+    MenuModel *model { item->submenu };
+
+    if (!model)
         return;
 
     // This surface manages two child submenu surfaces (like Firmament manages the topbar menus),
@@ -130,10 +198,17 @@ void MenuSurface::openSubMenu(SubMenu *item) noexcept
     };
 
     next->openToRight(this, item);
+
+    if (selectFirst)
+        next->selectFirst();
 }
 
 void MenuSurface::closeSubMenu() noexcept
 {
+    // Also drops a submenu waiting for its app
+    m_subMenuRequest++;
+    m_pendingSubMenu.reset();
+
     if (subMenu)
         subMenu->setMapped(false);
     subMenu.reset();
@@ -232,12 +307,10 @@ void MenuSurface::keyboardKeyEvent(const CZKeyboardKeyEvent &e)
     auto *subMenuItem { dynamic_cast<SubMenu*>(active) };
     const bool hasSubMenu { subMenuItem && subMenuItem->submenu && subMenuItem->enabled() };
 
-    // Into the selected item's submenu, its first item selected
+    // Into the selected item's submenu, its first item selected (once open: an app's submenu may
+    // wait for its app first)
     const auto enterSubMenu = [menu, subMenuItem]{
-        menu->openSubMenu(subMenuItem);
-
-        if (menu->subMenu)
-            menu->subMenu->selectFirst();
+        menu->openSubMenu(subMenuItem, true);
     };
 
     // Back from a submenu to its item
