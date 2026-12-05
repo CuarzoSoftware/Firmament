@@ -44,7 +44,7 @@ public:
     TopbarItem logo { &vibrancy };     ///< Opens the system menu.
     TopbarItem appTitle { &vibrancy };  ///< Active application name (bold, non-interactive).
     AKContainer menusArea { YGFlexDirectionRow, false, &vibrancy };
-    AKRoundSolidColor outline { SkColorSetARGB(96, 0, 0, 0), CZBorderRadius::Make(4), &vibrancy };
+    AKRoundSolidColor outline { 0, CZBorderRadius::Make(4), &vibrancy }; ///< AKTheme::ControlHoverFill
     AKContainer spacer { YGFlexDirectionRow, false, &vibrancy };
     AKContainer indicators { YGFlexDirectionRow, false, &vibrancy }; ///< Status icons, before the clock
     StatusIcon network { &indicators }; ///< Wi-Fi signal / wired / offline (see SVStatus)

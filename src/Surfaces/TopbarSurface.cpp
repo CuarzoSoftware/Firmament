@@ -51,6 +51,9 @@ TopbarSurface::TopbarSurface(MScreen &screen) noexcept : m_screen(screen)
     outline.layout().setPosition(YGEdgeTop, 0.f);
     outline.layout().setHeightPercent(100.f);
     outline.setVisible(false);
+    const auto tintOutline = [this]{ outline.setBackgroundColor(AKTheme::ControlHoverFill.resolve(outline.colorScheme())); };
+    tintOutline();
+    outline.onColorSchemeChanged.subscribe(this, [tintOutline](CZColorScheme){ tintOutline(); });
 
     setColor(CZAdaptiveColor(0));
     setExclusiveEdge(CZEdgeTop);

@@ -45,12 +45,9 @@ static constexpr UInt32 MessageMs { 5000 };
 static constexpr size_t MaxSsidChars { 26 };
 
 // Colors.
-static const CZAdaptiveColor CardColor { 0x80FFFFFF, 0x2EFFFFFF };
+static const CZAdaptiveColor CardColor { 0x40FFFFFF, 0x08FFFFFF }; // Dark: AKTheme::QuaternarySystemFill
 static const CZAdaptiveColor CardShadowColor { 0x1F000000, 0x47000000 };
 static const CZAdaptiveColor TileColor { 0x00000000, 0x00000000 }; // Tiles: on their card
-static const CZAdaptiveColor TileHoverColor { 0x38000000, 0x40FFFFFF };
-static const CZAdaptiveColor TilePressedColor { 0x52000000, 0x5CFFFFFF };
-static const CZAdaptiveColor BadgeOffColor { 0x1F000000, 0x2EFFFFFF };
 
 // Long names cut (with an ellipsis): the panel keeps its width.
 static std::string ShortName(const std::string &name, size_t max = MaxSsidChars) noexcept
@@ -1062,9 +1059,9 @@ void ControlPanel::Tile::setAvailable(bool available) noexcept
 void ControlPanel::Tile::updateColors() noexcept
 {
     const CZColorScheme scheme { colorScheme() };
-    const auto &bg { m_pressed ? TilePressedColor : m_hover ? TileHoverColor : TileColor };
+    const auto &bg { m_pressed ? AKTheme::SystemFill : m_hover ? AKTheme::SecondarySystemFill : TileColor };
     setBackgroundColor(bg.resolve(scheme));
-    m_badge.setBackgroundColor((m_toggled ? AKTheme::SystemBlue : BadgeOffColor).resolve(scheme));
+    m_badge.setBackgroundColor((m_toggled ? AKTheme::SystemBlue : AKTheme::QuaternarySystemFill).resolve(scheme));
     m_icon.setColor((m_toggled ? AKTheme::White : AKTheme::Label).resolve(scheme));
     m_state.setText(!m_available ? "Unavailable" : m_toggled ? "On" : "Off");
     m_caret.setColor(AKTheme::SecondaryLabel.resolve(scheme));

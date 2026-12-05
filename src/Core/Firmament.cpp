@@ -1144,6 +1144,7 @@ void Firmament::updateActiveClient() noexcept
     setActiveSource(source);
     appMenu->setAppName(appName);
     appMenu->setNativeMode(nativeClient);
+    systemMenu->setActiveApp(source == &deskMenus->topbar ? std::string {} : appName, heaven->activeClientPid());
 
     for (MScreen *s : marco->screens())
         if (auto *tb { static_cast<TopbarSurface*>(s->userData) })

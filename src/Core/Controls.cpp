@@ -678,13 +678,15 @@ void Controls::lock() noexcept
 
 void Controls::openSettings() noexcept
 {
-    // GNOME Settings refuses to run outside GNOME without this.
-    if (InPath("gnome-control-center"))
+    // Cuarzo's, else another desktop's (GNOME Settings refuses to run outside GNOME without this)
+    if (InPath("cz-settings"))
+        SpawnDetached({ "cz-settings" });
+    else if (InPath("gnome-control-center"))
         SpawnDetached({ "gnome-control-center" }, { "XDG_CURRENT_DESKTOP=GNOME" });
     else if (InPath("systemsettings"))
         SpawnDetached({ "systemsettings" });
     else
-        Log(CZWarning, CZLN, "No system settings app found (gnome-control-center, systemsettings)");
+        Log(CZWarning, CZLN, "No system settings app found (cz-settings, gnome-control-center, systemsettings)");
 }
 
 void Controls::openWiFiSettings() noexcept
