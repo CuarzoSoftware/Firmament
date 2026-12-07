@@ -426,9 +426,9 @@ void MenuSurface::Activate(MenuItem &item) noexcept
 
     menu->m_activating = true;
 
-    // Highlight off, on, off, on (like macOS), then the click.
-    static constexpr UInt32 StepMs { 60 };
-    static constexpr int Steps { 4 };
+    // The highlight blinks once (off, on, like macOS), then the click.
+    static constexpr UInt32 StepMs { 70 };
+    static constexpr int Steps { 2 };
 
     for (int i = 1; i <= Steps; i++)
     {

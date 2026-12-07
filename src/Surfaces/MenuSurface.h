@@ -50,7 +50,7 @@ public:
     CZWeak<MenuItem> activeMenuItem;
 
     /**
-     * @brief Activates a clicked item like macOS: its highlight blinks a few times, then its
+     * @brief Activates a clicked item like macOS: its highlight blinks once, then its
      *        onClicked runs and the whole menu chain is dismissed.
      *
      * Hovering other items does nothing meanwhile. Safe if the item or menu goes away meanwhile.
