@@ -17,18 +17,18 @@ AppMenu::AppMenu() noexcept
     m_about = addAction(m_menu, "About");
 
     addDivider(m_menu);
-    m_settings = addAction(m_menu, "Settings…", "⌘,");
+    m_settings = addAction(m_menu, "Settings…", "⌃,");
 
     addDivider(m_menu);
     addSubMenu(m_menu, "Services"); // Left empty for now (later: D-Bus services from apps).
 
     addDivider(m_menu);
-    m_hide = addAction(m_menu, "Hide", "⌘H");
-    auto *hideOthers { addAction(m_menu, "Hide Others", "⌥⌘H") };
+    m_hide = addAction(m_menu, "Hide", "⌃H");
+    auto *hideOthers { addAction(m_menu, "Hide Others", "⌃⌥H") };
     auto *showAll { addAction(m_menu, "Show All") };
 
     addDivider(m_menu);
-    m_quit = addAction(m_menu, "Quit", "⌘Q");
+    m_quit = addAction(m_menu, "Quit", "⌃Q");
 
     setAppName({});
 

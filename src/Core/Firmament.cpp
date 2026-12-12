@@ -517,7 +517,7 @@ static void logItemNode(AKNode *n, int depth) noexcept
     else if (auto *a = dynamic_cast<Action*>(n))
     {
         if (a->shortcut)
-            Log(CZDebug, "{}- Action: '{}'   [{}]", indent(depth), a->text.text(), a->shortcut->text());
+            Log(CZDebug, "{}- Action: '{}'   [{}]", indent(depth), a->text.text(), a->shortcut->shortcut().toSymbols());
         else
             Log(CZDebug, "{}- Action: '{}'", indent(depth), a->text.text());
     }

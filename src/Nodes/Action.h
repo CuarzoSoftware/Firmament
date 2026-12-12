@@ -2,6 +2,7 @@
 #define ACTION_H
 
 #include <Nodes/MenuItem.h>
+#include <Nodes/ShortcutLabel.h>
 #include <AK/Nodes/AKImageFrame.h>
 #include <memory>
 
@@ -27,7 +28,7 @@ public:
     std::unique_ptr<AKImageFrame> icon;
     AKText text;
     AKContainer spacer;
-    std::unique_ptr<AKText> shortcut;
+    std::unique_ptr<ShortcutLabel> shortcut;
 
 private:
     void applyColors() noexcept;

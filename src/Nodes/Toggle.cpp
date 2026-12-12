@@ -43,7 +43,7 @@ void Toggle::applyUIScale() noexcept
     icon.layout().setHeight(MENU_ICON_SIZE * k);
 
     if (shortcut)
-        shortcut->setFontSize(ITEM_FONT_SIZE * k);
+        shortcut->setUIScale(k);
 }
 
 Toggle::~Toggle() noexcept {}
@@ -97,20 +97,13 @@ void Toggle::setShortcut(const HNShortcut &value) noexcept
     if (value.empty())
         return shortcut.reset();
 
-    const std::string sc { value.toSymbols() };
-
-    if (shortcut)
-        shortcut->setText(sc);
-    else
+    if (!shortcut)
     {
-        shortcut = std::make_unique<AKText>(sc, this);
-        shortcut->setFontSize(ITEM_FONT_SIZE * m_uiScale);
-        shortcut->setFontStyle(SkFontStyle(
-            SkFontStyle::Weight::kMedium_Weight,
-            SkFontStyle::Width::kNormal_Width,
-            SkFontStyle::Slant::kUpright_Slant));
+        shortcut = std::make_unique<ShortcutLabel>(this);
+        shortcut->setUIScale(m_uiScale);
     }
 
+    shortcut->setShortcut(value);
     applyColors();
 }
 
@@ -140,14 +133,14 @@ void Toggle::applyColors() noexcept
     if (hl)
     {
         text.setTextColor(CZAdaptiveColor(0xFFFFFFFF));
-        if (shortcut) shortcut->setTextColor(CZAdaptiveColor(0xAAFFFFFF));
+        if (shortcut) shortcut->setColor(CZAdaptiveColor(0xE6FFFFFF));
         icon.setColor(0xFFFFFFFF);
     }
     else
     {
         const CZAdaptiveColor label { m_enabled ? AKTheme::Text : AKTheme::TertiaryLabel };
         text.setTextColor(label);
-        if (shortcut) shortcut->setTextColor(AKTheme::TertiaryLabel);
+        if (shortcut) shortcut->setColor(m_enabled ? CZAdaptiveColor(0xB3000000, 0xB3FFFFFF) : AKTheme::TertiaryLabel);
         icon.setColor(label.resolve(colorScheme()));
     }
 }

@@ -2,6 +2,7 @@
 #define TOGGLE_H
 
 #include <Nodes/MenuItem.h>
+#include <Nodes/ShortcutLabel.h>
 #include <AK/Nodes/AKImageFrame.h>
 #include <Heaven/Bar/HNToggle.h>
 #include <memory>
@@ -31,7 +32,7 @@ public:
     AKImageFrame icon { this }; ///< Check mark, radio dot or dash; invisible while unchecked.
     AKText text;
     AKContainer spacer;
-    std::unique_ptr<AKText> shortcut;
+    std::unique_ptr<ShortcutLabel> shortcut;
 
 private:
     void applyColors() noexcept;

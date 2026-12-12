@@ -31,7 +31,7 @@ public:
     /// the text color (a template image) instead of keeping its colors.
     virtual void setIconPixels(const HNIconPixels &pixels, bool flat) noexcept { CZ_UNUSED(pixels) CZ_UNUSED(flat) }
 
-    /// Shown with symbols, e.g. "⇧⌘N" (strings are parsed, see HNShortcut::FromString()).
+    /// Shown with symbols, e.g. "⌃⇧N" (strings are parsed, see HNShortcut::FromString()).
     virtual void setShortcut(const HNShortcut &shortcut) noexcept { CZ_UNUSED(shortcut) }
     virtual void setEnabled(bool enabled) noexcept { CZ_UNUSED(enabled) }
     virtual void setChecked(bool checked) noexcept { CZ_UNUSED(checked) }

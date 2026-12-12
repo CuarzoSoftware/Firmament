@@ -26,9 +26,9 @@ struct MappedAction
 
 static constexpr MappedAction kFileActions[]
 {
-    { "new-window",   "New Window",   "⌘N" },
+    { "new-window",   "New Window",   "⌃N" },
     { "new-document", "New Document", "" },
-    { "open",         "Open…",        "⌘O" },
+    { "open",         "Open…",        "⌃O" },
 };
 
 static constexpr MappedAction kHelpActions[]
