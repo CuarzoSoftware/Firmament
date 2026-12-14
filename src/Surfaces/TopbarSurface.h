@@ -40,12 +40,16 @@ public:
     /// its center is shown (outlined, on this bar's screen).
     void updateNotifications() noexcept;
 
+    /// Shows the stop button while the screen is recorded (see Firmament::recording).
+    void updateRecording() noexcept;
+
     MVibrancyView vibrancy { this };
     TopbarItem logo { &vibrancy };     ///< Opens the system menu.
     TopbarItem appTitle { &vibrancy };  ///< Active application name (bold, non-interactive).
     AKContainer menusArea { YGFlexDirectionRow, false, &vibrancy };
     AKRoundSolidColor outline { 0, CZBorderRadius::Make(4), &vibrancy }; ///< AKTheme::ControlHoverFill
     AKContainer spacer { YGFlexDirectionRow, false, &vibrancy };
+    TopbarItem recordingItem { &vibrancy }; ///< Stops the screen recording, shown meanwhile (like macOS's)
     AKContainer indicators { YGFlexDirectionRow, false, &vibrancy }; ///< Status icons, before the clock
     StatusIcon network { &indicators }; ///< Wi-Fi signal / wired / offline (see SVStatus)
     StatusIcon volume { &indicators };  ///< Output volume

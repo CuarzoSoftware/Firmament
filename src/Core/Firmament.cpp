@@ -215,6 +215,7 @@ Firmament::Firmament() noexcept
 Firmament::~Firmament() noexcept
 {
     sd_bus_slot_unref(m_busSlot);
+    sd_bus_slot_unref(m_recordingSlot);
 }
 
 // --------------------------------------------------------------------------
@@ -299,6 +300,11 @@ void Firmament::setUIScale(float scale) noexcept
 }
 
 
+// Crystals' screenshots and screen recordings (see its CaptureBus)
+static constexpr const char *CrystalsName { "org.cuarzo.Crystals" };
+static constexpr const char *CrystalsPath { "/org/cuarzo/Crystals" };
+static constexpr const char *CrystalsScreenshot { "org.cuarzo.Crystals.Screenshot" };
+
 static int SetBarScaleMethod(sd_bus_message *m, void *, sd_bus_error *)
 {
     double scale { 0.0 };
@@ -334,6 +340,50 @@ void Firmament::initBus() noexcept
 
     if (int r = sd_bus_request_name(m_bus->bus(), "org.cuarzo.Firmament", 0); r < 0)
         Log(CZError, CZLN, "Couldn't own org.cuarzo.Firmament: {}", strerror(-r));
+
+    // Crystals' screen recordings: the stop button. Its changes, and whether one is running already
+    // (e.g. restarted while recording)
+    const auto recordingChanged = [](sd_bus_message *m, void *data, sd_bus_error *) -> int {
+        if (sd_bus_message_is_method_error(m, nullptr))
+            return 0; // Not Crystals (or an older one)
+
+        int recording { 0 };
+
+        if (sd_bus_message_read(m, "b", &recording) >= 0)
+            static_cast<Firmament*>(data)->setRecording(recording);
+
+        return 0;
+    };
+
+    sd_bus_match_signal_async(m_bus->bus(), &m_recordingSlot, nullptr, CrystalsPath, CrystalsScreenshot,
+        "RecordingChanged", recordingChanged, nullptr, this);
+    sd_bus_call_method_async(m_bus->bus(), nullptr, CrystalsName, CrystalsPath, CrystalsScreenshot,
+        "IsRecording", recordingChanged, this, "");
+}
+
+void Firmament::setRecording(bool rec) noexcept
+{
+    if (recording == rec)
+        return;
+
+    recording = rec;
+
+    for (MScreen *s : marco->screens())
+        if (auto *tb { static_cast<TopbarSurface*>(s->userData) })
+            tb->updateRecording();
+}
+
+void Firmament::stopRecording() noexcept
+{
+    if (!m_bus)
+        return;
+
+    sd_bus_call_method_async(m_bus->bus(), nullptr, CrystalsName, CrystalsPath, CrystalsScreenshot, "StopRecording",
+        [](sd_bus_message *m, void *, sd_bus_error *) -> int {
+            if (sd_bus_message_is_method_error(m, nullptr))
+                Log(CZWarning, CZLN, "Couldn't stop the screen recording: {}", sd_bus_message_get_error(m)->message);
+            return 0;
+        }, nullptr, "");
 }
 
 std::string Firmament::clockText() const noexcept

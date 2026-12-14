@@ -82,6 +82,28 @@ TopbarSurface::TopbarSurface(MScreen &screen) noexcept : m_screen(screen)
 
     // Notifications button (Gazette's notification center), tinted like the text
     updateNotifications();
+
+    // The screen recording's stop button, before the indicators
+    for (const char *name : { "media-playback-stop-symbolic", "media-record-symbolic" })
+    {
+        if (auto img { GetFirm()->assets.loadIcon(name, Int32(TOPBAR_ICON_SIZE * 2 * TOPBAR_MAX_SCALE)) })
+        {
+            recordingItem.setIcon(img);
+            break;
+        }
+    }
+
+    if (recordingItem.icon)
+    {
+        recordingItem.icon->enableReplaceImageColor(true);
+        const auto tintStop = [this]{ recordingItem.icon->setColor(AKTheme::Text.resolve(recordingItem.icon->colorScheme())); };
+        tintStop();
+        recordingItem.icon->onColorSchemeChanged.subscribe(this, [tintStop](CZColorScheme){ tintStop(); });
+    }
+    else
+        recordingItem.setText("Stop");
+
+    updateRecording();
     updateUIScale();
 }
 
@@ -105,6 +127,7 @@ void TopbarSurface::updateUIScale() noexcept
     logo.setUIScale(s);
     appTitle.setUIScale(s);
     notificationsItem.setUIScale(s);
+    recordingItem.setUIScale(s);
     indicators.layout().setMargin(YGEdgeHorizontal, TOPBAR_ITEM_PADDING * 0.5f * s);
 
     for (StatusIcon *icon : { &network, &volume, &battery })
@@ -163,6 +186,11 @@ void TopbarSurface::updateNotifications() noexcept
         setActiveItem(nullptr);
 }
 
+void TopbarSurface::updateRecording() noexcept
+{
+    recordingItem.setVisible(GetFirm()->recording);
+}
+
 void TopbarSurface::setActiveItem(AKNode *item) noexcept
 {
     if (!item)
@@ -188,6 +216,14 @@ void TopbarSurface::pointerButtonEvent(const CZPointerButtonEvent &e)
             if (n == &indicators)
             {
                 GetFirm()->toggleControlPanel(this, &e);
+                return;
+            }
+
+            // The screen recording's stop button
+            if (n == &recordingItem)
+            {
+                GetFirm()->setActiveTopbarItem(nullptr);
+                GetFirm()->stopRecording();
                 return;
             }
 

@@ -98,6 +98,13 @@ public:
     /// Low and critical battery notifications.
     std::unique_ptr<BatteryAlerts> batteryAlerts;
 
+    /// Whether Crystals is recording the screen: the bars show a stop button then (like macOS's menu
+    /// bar), see initBus().
+    bool recording { false };
+
+    /// Stops the screen recording (org.cuarzo.Crystals.Screenshot.StopRecording()).
+    void stopRecording() noexcept;
+
     /// Opens the control panel under @p topbar's indicators, or closes it if already open there.
     /// @p grab: the press that opened it (keyboard focus while open, e.g. typing a Wi-Fi password).
     void toggleControlPanel(TopbarSurface *topbar, const CZInputEvent *grab = nullptr) noexcept;
@@ -136,9 +143,13 @@ private:
     float m_uiScale { TOPBAR_DEFAULT_SCALE };
 
     /// org.cuarzo.Firmament at /org/cuarzo/Firmament (user bus): SetBarScale(d), GetBarScale() → d.
+    /// Also follows Crystals' screen recordings (org.cuarzo.Crystals.Screenshot: IsRecording(),
+    /// RecordingChanged(b)).
     void initBus() noexcept;
+    void setRecording(bool recording) noexcept;
     std::shared_ptr<CZBus> m_bus;
     sd_bus_slot *m_busSlot {};
+    sd_bus_slot *m_recordingSlot {};
     std::unique_ptr<CZTimer> m_clockTimer;
 
     void initScreens() noexcept;
