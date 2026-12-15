@@ -20,7 +20,9 @@ AppMenu::AppMenu() noexcept
     m_settings = addAction(m_menu, "Settings…", "⌃,");
 
     addDivider(m_menu);
-    addSubMenu(m_menu, "Services"); // Left empty for now (later: D-Bus services from apps).
+    // None yet (later: D-Bus services from apps): a disabled placeholder, like macOS's
+    auto *services { addSubMenu(m_menu, "Services") };
+    addAction(services, "No Services Apply")->setEnabled(false);
 
     addDivider(m_menu);
     m_hide = addAction(m_menu, "Hide", "⌃H");

@@ -8,8 +8,8 @@
 #include <memory>
 
 /**
- * @brief A menu row with a checked/unchecked/mixed state, shown as a leading check mark, radio
- *        dot or dash.
+ * @brief A menu row with a checked/unchecked/mixed state, shown as a leading box (a circle for
+ *        radio toggles): empty, with a check mark (dot) or with a dash.
  */
 class Toggle final : public MenuItem
 {
@@ -29,7 +29,7 @@ public:
 
     void pointerButtonEvent(const CZPointerButtonEvent &e) override;
 
-    AKImageFrame icon { this }; ///< Check mark, radio dot or dash; invisible while unchecked.
+    AKImageFrame icon { this }; ///< The box: empty, checked (radio: a dot) or mixed (a dash).
     AKText text;
     AKContainer spacer;
     std::unique_ptr<ShortcutLabel> shortcut;

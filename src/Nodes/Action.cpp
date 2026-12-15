@@ -138,14 +138,14 @@ void Action::applyColors() noexcept
     if (hl)
     {
         text.setTextColor(CZAdaptiveColor(0xFFFFFFFF));
-        if (shortcut) shortcut->setColor(CZAdaptiveColor(0xE6FFFFFF));
+        if (shortcut) shortcut->setColor(CZAdaptiveColor(0x42FFFFFF)); // The tertiary label's opacity, always
         if (icon) icon->setColor(0xFFFFFFFF);
     }
     else
     {
         const CZAdaptiveColor label { m_enabled ? AKTheme::Text : AKTheme::TertiaryLabel };
         text.setTextColor(label);
-        if (shortcut) shortcut->setColor(m_enabled ? CZAdaptiveColor(0xB3000000, 0xB3FFFFFF) : AKTheme::TertiaryLabel);
+        if (shortcut) shortcut->setColor(AKTheme::TertiaryLabel); // Enabled or not
         if (icon) icon->setColor(label.resolve(colorScheme()));
     }
 }

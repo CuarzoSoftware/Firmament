@@ -8,6 +8,8 @@
 #include <Ream/RDevice.h>
 #include <drm_fourcc.h>
 #include <cstring>
+#include <CZ/skia/core/SkPath.h>
+#include <CZ/skia/core/SkRRect.h>
 #include <cassert>
 
 std::shared_ptr<RImage> Assets::loadIcon(const std::string &icon, Int32 size) noexcept
@@ -69,13 +71,11 @@ void Assets::init() noexcept
     pass.reset();
     divider3Patch = surface->image();
 
-    check = loadIcon("theme-check-symbolic", 48);
-    if (check) Log(CZInfo, "Found theme-check-symbolic icon for toggle");
-    else       Log(CZError, "Failed to find theme-check-symbolic icon for toggle");
+    // Toggle marks (see Toggle): an outlined rounded box (or circle, radio), with a check mark
+    // (dot) when on and a dash when mixed. Drawn black, recolored like the text. 48 px for 16 pt.
+    enum class Mark { None, Check, Dash, Dot };
 
-    // Radio dot and mixed-state dash: drawn here (black, recolored like the check mark), the size
-    // of the check icon's artwork.
-    const auto drawGlyph = [](bool dot) -> std::shared_ptr<RImage> {
+    const auto drawMark = [](bool circle, Mark mark) -> std::shared_ptr<RImage> {
         auto glyph { RSurface::Make(SkISize(48, 48), 1, true) };
 
         if (!glyph)
@@ -91,18 +91,52 @@ void Assets::init() noexcept
         SkPaint gp;
         gp.setColor(SK_ColorBLACK);
         gp.setAntiAlias(true);
+        gp.setStroke(true);
+        gp.setStrokeWidth(3.5f);
+        gp.setStrokeCap(SkPaint::kRound_Cap);
+        gp.setStrokeJoin(SkPaint::kRound_Join);
 
-        if (dot)
-            gc->drawCircle(24.f, 24.f, 9.f, gp);
+        const SkRect box { SkRect::MakeXYWH(5.f, 5.f, 38.f, 38.f) };
+
+        if (circle)
+            gc->drawOval(box, gp);
         else
-            gc->drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(11.f, 21.f, 26.f, 6.f), 3.f, 3.f), gp);
+            gc->drawRRect(SkRRect::MakeRectXY(box, 9.f, 9.f), gp);
+
+        gp.setStrokeWidth(4.5f);
+
+        switch (mark)
+        {
+        case Mark::Check:
+        {
+            SkPath path;
+            path.moveTo(15.f, 24.5f);
+            path.lineTo(21.5f, 31.f);
+            path.lineTo(33.f, 17.f);
+            gc->drawPath(path, gp);
+            break;
+        }
+        case Mark::Dash:
+            gc->drawLine(SkPoint::Make(16.f, 24.f), SkPoint::Make(32.f, 24.f), gp);
+            break;
+        case Mark::Dot:
+            gp.setStroke(false);
+            gc->drawCircle(24.f, 24.f, 8.f, gp);
+            break;
+        case Mark::None:
+            break;
+        }
 
         glyphPass.reset();
         return glyph->image();
     };
 
-    radio = drawGlyph(true);
-    mixed = drawGlyph(false);
+    checkOff = drawMark(false, Mark::None);
+    check = drawMark(false, Mark::Check);
+    mixed = drawMark(false, Mark::Dash);
+    radioOff = drawMark(true, Mark::None);
+    radio = drawMark(true, Mark::Dot);
+    radioMixed = drawMark(true, Mark::Dash);
 
     caret = loadIcon("arrow-right", 48);
     if (caret) Log(CZInfo, "Found arrow-right icon for submenu");

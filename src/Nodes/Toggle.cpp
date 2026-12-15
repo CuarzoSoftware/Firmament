@@ -27,7 +27,6 @@ Toggle::Toggle(const std::string &text, AKNode *parent) noexcept :
     icon.setSizeMode(AKImageFrame::SizeMode::Contain);
     icon.enableReplaceImageColor(true);
     icon.setColor(AKTheme::Text.resolve(colorScheme()));
-    icon.setOpacity(0.f); // Invisible until checked, but its space stays (titles keep aligned)
     applyUIScale();
 }
 
@@ -72,16 +71,22 @@ void Toggle::setStyle(HNToggle::Style style) noexcept
 
 void Toggle::updateMark() noexcept
 {
+    // A box (circle, radio) always shown: empty when off, checked (a dot) when on, a dash when mixed
     auto &assets { GetFirm()->assets };
+    const bool radio { m_style == HNToggle::Style::Radio };
 
-    if (m_state == HNToggle::State::Mixed)
-        assets.show(icon, assets.mixed);
-    else if (m_style == HNToggle::Style::Radio)
-        assets.show(icon, assets.radio);
-    else
-        assets.show(icon, assets.check);
-
-    icon.setOpacity(m_state == HNToggle::State::Off ? 0.f : 1.f); // The mark's space stays when unchecked
+    switch (m_state)
+    {
+    case HNToggle::State::Mixed:
+        assets.show(icon, radio ? assets.radioMixed : assets.mixed);
+        break;
+    case HNToggle::State::On:
+        assets.show(icon, radio ? assets.radio : assets.check);
+        break;
+    default:
+        assets.show(icon, radio ? assets.radioOff : assets.checkOff);
+        break;
+    }
 }
 
 void Toggle::setEnabled(bool enabled) noexcept
@@ -133,14 +138,14 @@ void Toggle::applyColors() noexcept
     if (hl)
     {
         text.setTextColor(CZAdaptiveColor(0xFFFFFFFF));
-        if (shortcut) shortcut->setColor(CZAdaptiveColor(0xE6FFFFFF));
+        if (shortcut) shortcut->setColor(CZAdaptiveColor(0x42FFFFFF)); // The tertiary label's opacity, always
         icon.setColor(0xFFFFFFFF);
     }
     else
     {
         const CZAdaptiveColor label { m_enabled ? AKTheme::Text : AKTheme::TertiaryLabel };
         text.setTextColor(label);
-        if (shortcut) shortcut->setColor(m_enabled ? CZAdaptiveColor(0xB3000000, 0xB3FFFFFF) : AKTheme::TertiaryLabel);
+        if (shortcut) shortcut->setColor(AKTheme::TertiaryLabel); // Enabled or not
         icon.setColor(label.resolve(colorScheme()));
     }
 }

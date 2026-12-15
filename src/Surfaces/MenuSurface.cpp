@@ -83,7 +83,14 @@ void MenuSurface::host(MenuModel *menu) noexcept
     }
 
     if (c)
+    {
         c->setParent(this);
+
+        // Items add themselves while constructed (not yet MenuItems for refreshDividers()): the
+        // last one's divider would stay hidden until another item is added
+        c->refreshDividers();
+        c->refreshShortcuts();
+    }
 }
 
 void MenuSurface::setActiveMenuItem(MenuItem *item) noexcept
@@ -181,6 +188,26 @@ void MenuSurface::showSubMenu(SubMenu *item, bool selectFirst) noexcept
     if (!model)
         return;
 
+    // Nothing to show (e.g. an app's empty submenu): an empty popup would just look like this menu
+    // grew past its edge
+    bool empty { true };
+
+    if (auto *content { model->content() })
+        for (AKNode *child : content->children())
+            if (auto *i { dynamic_cast<MenuItem*>(child) }; i && i->visible() && !dynamic_cast<Divider*>(i))
+            {
+                empty = false;
+                break;
+            }
+
+    if (empty)
+    {
+        if (subMenu)
+            subMenu->setMapped(false);
+        subMenu.reset();
+        return;
+    }
+
     // This surface manages two child submenu surfaces (like Firmament manages the topbar menus),
     // alternating between them so the visible submenu swaps smoothly.
     if (!m_subA) m_subA = std::make_unique<MenuSurface>();
@@ -232,7 +259,9 @@ void MenuSurface::setUIScale(float scale) noexcept
     m_uiScale = scale;
     slot()->layout().setPadding(YGEdgeVertical, MENU_VPADDING * scale);
     slot()->layout().setPadding(YGEdgeHorizontal, MENU_HPADDING * scale);
-    layout().setMinWidth(275 * scale);
+    // On the items, not the surface: MPopup sets the surface's own minimum (its corners) on each
+    // render, so a menu measured after its first render was narrower (see refreshSize())
+    slot()->layout().setMinWidth(275 * scale);
     menuItemOutline.setBorderRadius(CZBorderRadius::Make(Int32(std::round(4 * scale))));
 }
 

@@ -64,9 +64,12 @@ public:
 
     std::shared_ptr<RImage> logo;          ///< System (Cuarzo) logo shown at the far left.
     std::shared_ptr<RImage> divider3Patch; ///< 3-patch line used by menu dividers.
-    std::shared_ptr<RImage> check;         ///< Check mark used by toggles.
-    std::shared_ptr<RImage> radio;         ///< Dot used by checked radio toggles.
-    std::shared_ptr<RImage> mixed;         ///< Dash used by toggles in the mixed state.
+    std::shared_ptr<RImage> checkOff;      ///< Empty rounded box: unchecked toggles.
+    std::shared_ptr<RImage> check;         ///< The box with a check mark: checked toggles.
+    std::shared_ptr<RImage> mixed;         ///< The box with a dash: toggles in the mixed state.
+    std::shared_ptr<RImage> radioOff;      ///< Empty circle: unselected radio toggles.
+    std::shared_ptr<RImage> radio;         ///< The circle with a dot: the selected radio toggle.
+    std::shared_ptr<RImage> radioMixed;    ///< The circle with a dash: radio toggles in the mixed state.
     std::shared_ptr<RImage> caret;         ///< Right arrow used by submenu items.
 
 private:

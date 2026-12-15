@@ -1,5 +1,6 @@
 #include <Nodes/ShortcutLabel.h>
 #include <Core/Types.h>
+#include <Nodes/MenuItemsContainer.h>
 #include <AK/AKApp.h>
 #include <CZ/AK/Events/AKBakeEvent.h>
 #include <CZ/Ream/RPass.h>
@@ -8,16 +9,16 @@
 #include <CZ/skia/core/SkFontMetrics.h>
 #include <CZ/skia/core/SkTypeface.h>
 #include <cmath>
+#include <algorithm>
 
 // Sizes at UI scale 1
 static constexpr float KeySize { ITEM_FONT_SIZE };
 static constexpr float SymbolSize { ITEM_FONT_SIZE + 1.f }; // ⌃ ⌥ ⇧ ⌘ ⌫ → are thin
-static constexpr float Spacing { 1.f };
 static constexpr float Height { 16.f };
 
 namespace
 {
-    const SkFontStyle Style { SkFontStyle::kMedium_Weight, SkFontStyle::kNormal_Width, SkFontStyle::kUpright_Slant };
+    const SkFontStyle Style { SkFontStyle::kSemiBold_Weight, SkFontStyle::kNormal_Width, SkFontStyle::kUpright_Slant };
 
     SkUnichar FirstCodePoint(const std::string &s) noexcept
     {
@@ -106,17 +107,51 @@ void ShortcutLabel::setUIScale(float scale) noexcept
     relayout();
 }
 
+void ShortcutLabel::setColumnWidth(float width) noexcept
+{
+    if (m_columnWidth == width)
+        return;
+
+    m_columnWidth = width;
+    layout().setWidth(std::ceil(std::max(m_naturalWidth, m_columnWidth)));
+}
+
 void ShortcutLabel::relayout() noexcept
 {
     const float k { m_scale };
     m_parts.clear();
 
-    const auto add = [&](const std::string &text, float size){
+    const auto font = [k](const std::string &text, float size){
         const SkUnichar cp { FirstCodePoint(text) };
         SkFont font { cp < 0x80 ? Inter() : FaceFor(cp), size * k };
         font.setEdging(SkFont::Edging::kAntiAlias);
         font.setSubpixel(true);
-        m_parts.push_back({ text, font, font.measureText(text.data(), text.size(), SkTextEncoding::kUTF8) });
+        return font;
+    };
+
+    const auto measure = [](const SkFont &font, const std::string &text){
+        return font.measureText(text.data(), text.size(), SkTextEncoding::kUTF8);
+    };
+
+    // The cell of every symbol and single-character key: the widest of them
+    float cell { 0.f };
+
+    for (const char *symbol : { "⌃", "⌥", "⇧", "⌘", "⌫", "→" })
+        cell = std::max(cell, measure(font(symbol, SymbolSize), symbol));
+
+    for (const char *letter : { "M", "W" })
+        cell = std::max(cell, measure(font(letter, KeySize), letter));
+
+    cell = std::ceil(cell);
+
+    const auto add = [&](const std::string &text, float size){
+        const SkFont f { font(text, size) };
+        const float width { measure(f, text) };
+        const bool single { !text.empty() && text.size() == size_t(
+            (UInt8(text[0]) < 0x80) ? 1 : (UInt8(text[0]) >> 5) == 0x6 ? 2 : (UInt8(text[0]) >> 4) == 0xE ? 3 : 4) };
+
+        // Words ("F12", "Space"): their own width
+        m_parts.push_back({ text, f, single ? std::max(cell, width) : width });
     };
 
     if (!m_shortcut.empty())
@@ -129,16 +164,22 @@ void ShortcutLabel::relayout() noexcept
         add(key, FirstCodePoint(key) < 0x80 ? KeySize : SymbolSize);
     }
 
-    float width { 0.f };
+    m_naturalWidth = 0.f;
     for (const auto &p : m_parts)
-        width += p.width;
-    if (!m_parts.empty())
-        width += Spacing * k * float(m_parts.size() - 1);
+        m_naturalWidth += p.width;
 
-    layout().setWidth(std::ceil(width));
+    layout().setWidth(std::ceil(std::max(m_naturalWidth, m_columnWidth)));
     layout().setHeight(std::ceil(Height * k));
     addChange(CHGlyphs);
     addDamage(AK_IRECT_INF);
+
+    // Its menu lines its shortcuts up again
+    for (AKNode *n { parent() }; n; n = n->parent())
+        if (auto *menu { dynamic_cast<MenuItemsContainer*>(n) })
+        {
+            menu->refreshShortcuts();
+            break;
+        }
 }
 
 void ShortcutLabel::bakeEvent(const AKBakeEvent &e)
@@ -172,6 +213,7 @@ void ShortcutLabel::bakeEvent(const AKBakeEvent &e)
     for (const auto &p : m_parts)
     {
         float y { baseline };
+        const float advance { p.font.measureText(p.text.data(), p.text.size(), SkTextEncoding::kUTF8) };
 
         // Symbols on their ink's center (they sit high or low in their fonts)
         if (FirstCodePoint(p.text) >= 0x80)
@@ -181,8 +223,9 @@ void ShortcutLabel::bakeEvent(const AKBakeEvent &e)
             y = middle - ink.centerY();
         }
 
-        c.drawSimpleText(p.text.data(), p.text.size(), SkTextEncoding::kUTF8, x, y, p.font, paint);
-        x += p.width + Spacing * m_scale;
+        // Centered in its cell
+        c.drawSimpleText(p.text.data(), p.text.size(), SkTextEncoding::kUTF8, x + (p.width - advance) / 2.f, y, p.font, paint);
+        x += p.width;
     }
 
     c.restore();

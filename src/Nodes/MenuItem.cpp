@@ -34,7 +34,10 @@ void MenuItem::setHidden(bool hidden) noexcept
         setVisible(!hidden);
 
     if (auto *container { dynamic_cast<MenuItemsContainer*>(parent()) })
+    {
         container->refreshDividers();
+        container->refreshShortcuts();
+    }
 }
 
 void MenuItem::applyUIScale() noexcept

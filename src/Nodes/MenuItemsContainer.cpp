@@ -1,6 +1,8 @@
 #include <Nodes/MenuItemsContainer.h>
 #include <Nodes/MenuItem.h>
 #include <Nodes/Divider.h>
+#include <Nodes/ShortcutLabel.h>
+#include <algorithm>
 #include <Core/Types.h>
 
 MenuItemsContainer::MenuItemsContainer(AKNode *parent) noexcept : AKContainer(YGFlexDirectionColumn, false, parent)
@@ -21,11 +23,13 @@ MenuItemsContainer::MenuItemsContainer(AKNode *parent) noexcept : AKContainer(YG
         }
 
         refreshDividers();
+        refreshShortcuts();
     });
 
     onChildRemoved.subscribe(this, [this](AKNode *)
     {
         refreshDividers();
+        refreshShortcuts();
     });
 }
 
@@ -79,6 +83,33 @@ void MenuItemsContainer::refreshDividers() noexcept
             contentSinceDivider = true;
         }
     }
+}
+
+void MenuItemsContainer::refreshShortcuts() noexcept
+{
+    std::vector<std::pair<ShortcutLabel*, bool>> labels;
+    float width { 0.f };
+
+    for (AKNode *c : children())
+    {
+        auto *item { dynamic_cast<MenuItem*>(c) };
+
+        if (!item)
+            continue;
+
+        for (AKNode *n : item->children())
+            if (auto *label { dynamic_cast<ShortcutLabel*>(n) })
+            {
+                const bool shown { !item->hidden() };
+                labels.emplace_back(label, shown);
+
+                if (shown)
+                    width = std::max(width, label->naturalWidth());
+            }
+    }
+
+    for (auto &[label, shown] : labels)
+        label->setColumnWidth(width);
 }
 
 void MenuItemsContainer::setUIScale(float scale) noexcept
