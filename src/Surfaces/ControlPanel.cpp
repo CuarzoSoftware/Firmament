@@ -124,8 +124,7 @@ static std::shared_ptr<RImage> LoadIcon(const char *name) noexcept
 
 static void SetupIcon(AKImageFrame &icon, const char *name, SkScalar size) noexcept
 {
-    const SkRegion empty;
-    icon.setInputRegion(&empty);
+    icon.setPassive();
     GetFirm()->assets.show(icon, LoadIcon(name));
     icon.setSizeMode(AKImageFrame::SizeMode::Contain);
     icon.setAlignment(CZAlignCenter);
@@ -136,8 +135,7 @@ static void SetupIcon(AKImageFrame &icon, const char *name, SkScalar size) noexc
 
 static void SetupText(AKText &text, SkScalar size, SkFontStyle::Weight weight, CZAdaptiveColor color) noexcept
 {
-    const SkRegion empty;
-    text.setInputRegion(&empty);
+    text.setPassive();
     text.setFontSize(size);
     text.setFontStyle(SkFontStyle(weight, SkFontStyle::kNormal_Width, SkFontStyle::kUpright_Slant));
     text.setTextColor(color);
@@ -228,7 +226,6 @@ ControlPanel::ControlPanel() noexcept
     }
 
     // Wi-Fi networks (hidden until the Wi-Fi tile's caret is pressed).
-    const SkRegion noInput;
     m_wifiCard.insertAfter(m_tileRows.front().get()); // Right under the Wi-Fi tile
     m_wifiCard.setVisible(false);
     m_wifiCard.layout().setPadding(YGEdgeHorizontal, 6.f);
@@ -239,12 +236,12 @@ ControlPanel::ControlPanel() noexcept
     m_networkScroll.horizontalBar().setRailVisible(false);
     m_networkList.layout().setWidthPercent(100.f);
     m_networkList.layout().setPadding(YGEdgeRight, 12.f); // The scroll bar never over the rows
-    m_wifiHeader.setInputRegion(&noInput);
+    m_wifiHeader.setPassive();
     m_wifiHeader.layout().setAlignItems(YGAlignCenter);
     m_wifiHeader.layout().setPadding(YGEdgeHorizontal, 6.f);
     m_wifiHeader.layout().setPadding(YGEdgeVertical, 4.f);
     m_wifiHeaderSpacer.layout().setFlex(1.f);
-    m_wifiSpinner.setInputRegion(&noInput);
+    m_wifiSpinner.setPassive();
     m_wifiSpinner.setVisible(false);
     SetupText(m_wifiTitle, 12.f, SkFontStyle::kSemiBold_Weight, AKTheme::Label);
     SetupText(m_wifiMessage, 11.f, SkFontStyle::kNormal_Weight, AKTheme::SecondaryLabel);
@@ -339,10 +336,9 @@ ControlPanel::ControlPanel() noexcept
     m_artFrame.layout().setAlignItems(YGAlignCenter);
     SetupIcon(m_artPlaceholder, "audio-x-generic-symbolic", 22.f);
     {
-        const SkRegion empty;
-        m_artFrame.setInputRegion(&empty);
-        m_artwork.setInputRegion(&empty);
-        m_nowTexts.setInputRegion(&empty);
+        m_artFrame.setPassive();
+        m_artwork.setPassive();
+        m_nowTexts.setPassive();
     }
     m_artwork.layout().setPositionType(YGPositionTypeAbsolute);
     m_artwork.layout().setPosition(YGEdgeLeft, 0.f);
@@ -630,7 +626,7 @@ void ControlPanel::updateNowPlaying() noexcept
             }
         }
 
-        m_artFrame.setBackgroundColor(AKTheme::ControlFill.resolve(colorScheme()));
+        m_artFrame.setBackgroundColor(AKTheme::ControlFill);
     }
 
     if (mapped())
@@ -868,10 +864,8 @@ ControlPanel::NetworkRow::NetworkRow(AKNode *parent) noexcept :
     layout().setPadding(YGEdgeHorizontal, 6.f);
     layout().setGap(YGGutterColumn, 8.f);
 
-    const SkRegion empty;
-
     for (AKNode *n : std::initializer_list<AKNode*>{ &m_signal, &m_name, &m_lock, &m_spinner, &m_check })
-        n->setInputRegion(&empty);
+        n->setPassive();
 
     SetupText(m_name, 13.f, SkFontStyle::kNormal_Weight, AKTheme::Label);
     m_name.layout().setFlex(1.f);
@@ -907,14 +901,12 @@ void ControlPanel::NetworkRow::setAction(const std::string &text) noexcept
 
 void ControlPanel::NetworkRow::updateColors() noexcept
 {
-    const CZColorScheme scheme { colorScheme() };
     const bool hover { m_clickable && m_hover };
-    setBackgroundColor(m_clickable && m_pressed ? AKTheme::ControlPressedFill.resolve(scheme) :
-                       hover ? AKTheme::ControlHoverFill.resolve(scheme) : SK_ColorTRANSPARENT);
+    setBackgroundColor(m_clickable && m_pressed ? AKTheme::ControlPressedFill :
+                       hover ? AKTheme::ControlHoverFill : SK_ColorTRANSPARENT);
 
-    const SkColor label { AKTheme::Label.resolve(scheme) };
-    m_lock.setColor(AKTheme::SecondaryLabel.resolve(scheme));
-    m_check.setColor(label);
+    m_lock.setColor(AKTheme::SecondaryLabel);
+    m_check.setColor(AKTheme::Label);
 }
 
 void ControlPanel::NetworkRow::pointerEnterEvent(const CZPointerEnterEvent &e)
@@ -954,12 +946,6 @@ void ControlPanel::NetworkRow::pointerButtonEvent(const CZPointerButtonEvent &e)
     updateColors();
 }
 
-void ControlPanel::NetworkRow::colorSchemeEvent(const CZColorSchemeEvent &e)
-{
-    AKRoundSolidColor::colorSchemeEvent(e);
-    updateColors();
-}
-
 /* ------------------------------------------ Tile ------------------------------------------ */
 
 ControlPanel::Tile::Tile(const std::string &title, const char *icon, AKNode *parent) noexcept :
@@ -974,21 +960,20 @@ ControlPanel::Tile::Tile(const std::string &title, const char *icon, AKNode *par
     layout().setPadding(YGEdgeHorizontal, TilePadding);
     layout().setGap(YGGutterColumn, TileGap);
 
-    const SkRegion empty;
-    m_badge.setInputRegion(&empty);
+    m_badge.setPassive();
     m_badge.layout().setWidth(BadgeSize);
     m_badge.layout().setHeight(BadgeSize);
     m_badge.layout().setJustifyContent(YGJustifyCenter);
     m_badge.layout().setAlignItems(YGAlignCenter);
     SetupIcon(m_icon, icon, IconSize);
 
-    m_texts.setInputRegion(&empty);
+    m_texts.setPassive();
     m_texts.layout().setFlex(1.f);
     SetupText(m_title, 12.f, SkFontStyle::kSemiBold_Weight, AKTheme::Label);
     SetupText(m_state, 11.f, SkFontStyle::kNormal_Weight, AKTheme::SecondaryLabel);
     m_title.setText(title);
 
-    m_caret.setInputRegion(&empty);
+    m_caret.setPassive();
     m_caret.setVisible(false);
 
     updateColors();
@@ -1058,13 +1043,12 @@ void ControlPanel::Tile::setAvailable(bool available) noexcept
 
 void ControlPanel::Tile::updateColors() noexcept
 {
-    const CZColorScheme scheme { colorScheme() };
     const auto &bg { m_pressed ? AKTheme::SystemFill : m_hover ? AKTheme::SecondarySystemFill : TileColor };
-    setBackgroundColor(bg.resolve(scheme));
-    m_badge.setBackgroundColor((m_toggled ? AKTheme::SystemBlue : AKTheme::QuaternarySystemFill).resolve(scheme));
-    m_icon.setColor((m_toggled ? AKTheme::White : AKTheme::Label).resolve(scheme));
+    setBackgroundColor(bg);
+    m_badge.setBackgroundColor(m_toggled ? AKTheme::SystemBlue : AKTheme::QuaternarySystemFill);
+    m_icon.setColor(m_toggled ? AKTheme::White : AKTheme::Label);
     m_state.setText(!m_available ? "Unavailable" : m_toggled ? "On" : "Off");
-    m_caret.setColor(AKTheme::SecondaryLabel.resolve(scheme));
+    m_caret.setColor(AKTheme::SecondaryLabel);
 }
 
 void ControlPanel::Tile::pointerEnterEvent(const CZPointerEnterEvent &e)
@@ -1119,12 +1103,6 @@ void ControlPanel::Tile::pointerButtonEvent(const CZPointerButtonEvent &e)
     updateColors();
 }
 
-void ControlPanel::Tile::colorSchemeEvent(const CZColorSchemeEvent &e)
-{
-    AKRoundSolidColor::colorSchemeEvent(e);
-    updateColors();
-}
-
 /* ------------------------------------------ Card ------------------------------------------ */
 
 ControlPanel::Card::Card(YGFlexDirection direction, AKNode *parent) noexcept :
@@ -1139,15 +1117,8 @@ ControlPanel::Card::Card(YGFlexDirection direction, AKNode *parent) noexcept :
 
 void ControlPanel::Card::updateColors() noexcept
 {
-    const CZColorScheme scheme { colorScheme() };
-    setBackgroundColor(CardColor.resolve(scheme));
-    m_shadow.setColor(CardShadowColor.resolve(scheme));
-}
-
-void ControlPanel::Card::colorSchemeEvent(const CZColorSchemeEvent &e)
-{
-    AKRoundSolidColor::colorSchemeEvent(e);
-    updateColors();
+    setBackgroundColor(CardColor);
+    m_shadow.setColor(CardShadowColor);
 }
 
 /* --------------------------------------- RoundButton --------------------------------------- */
@@ -1170,9 +1141,8 @@ void ControlPanel::RoundButton::setIcon(const char *icon) noexcept
 
 void ControlPanel::RoundButton::updateColors() noexcept
 {
-    const CZColorScheme scheme { colorScheme() };
-    setBackgroundColor((m_pressed ? AKTheme::ControlPressedFill : m_hover ? AKTheme::ControlHoverFill : AKTheme::ControlFill).resolve(scheme));
-    m_icon.setColor(AKTheme::Label.resolve(scheme));
+    setBackgroundColor(m_pressed ? AKTheme::ControlPressedFill : m_hover ? AKTheme::ControlHoverFill : AKTheme::ControlFill);
+    m_icon.setColor(AKTheme::Label);
 }
 
 void ControlPanel::RoundButton::pointerEnterEvent(const CZPointerEnterEvent &e)
@@ -1206,11 +1176,5 @@ void ControlPanel::RoundButton::pointerButtonEvent(const CZPointerButtonEvent &e
             onClicked();
     }
 
-    updateColors();
-}
-
-void ControlPanel::RoundButton::colorSchemeEvent(const CZColorSchemeEvent &e)
-{
-    AKRoundSolidColor::colorSchemeEvent(e);
     updateColors();
 }

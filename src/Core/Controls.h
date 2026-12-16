@@ -7,7 +7,7 @@
 #include <Core/CZTimer.h>
 #include <Core/CZBus.h>
 #include <Core/CZEventSource.h>
-#include <Core/Worker.h>
+#include <CZ/Core/CZBusWorker.h>
 #include <map>
 #include <sys/types.h>
 #include <memory>
@@ -34,7 +34,7 @@ using namespace CZ;
  *   system settings (GNOME Settings).
  *
  * States are kept in sync from D-Bus signals and rfkill events (sysfs values on refresh()), and
- * onChanged is emitted on changes. Nothing blocks the UI: D-Bus reads run on a Worker thread,
+ * onChanged is emitted on changes. Nothing blocks the UI: D-Bus reads run on a CZBusWorker thread,
  * D-Bus writes and logind calls are async, and commands are spawned detached.
  */
 class Controls final : public CZObject
@@ -110,7 +110,7 @@ private:
     bool m_bluetoothBusy { false }, m_bluetoothAgain { false };
 
     // Last: destroyed first, so no completion runs on a half destroyed object.
-    Worker m_worker;
+    CZBusWorker m_worker;
 };
 
 #endif // CONTROLS_H

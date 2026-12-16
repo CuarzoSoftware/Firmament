@@ -20,8 +20,7 @@ static std::shared_ptr<RImage> Icon(const std::string &name) noexcept
 
 StatusIcon::StatusIcon(AKNode *parent) noexcept : AKImageFrame(parent)
 {
-    SkRegion empty;
-    setInputRegion(&empty);
+    setPassive();
     setVisible(false);
     setAlignment(CZAlignCenter);
     setSizeMode(SizeMode::Contain);

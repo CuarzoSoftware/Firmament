@@ -1,3 +1,4 @@
+#include <CZ/Core/Utils/CZProcess.h>
 #include <Core/Controls.h>
 #include <Core/Log.h>
 #include <Marco/MApp.h>
@@ -551,7 +552,7 @@ void Controls::setDarkMode(bool dark) noexcept
     if (auto app { MApp::Get() })
         app->setColorScheme(dark ? CZColorScheme::Dark : CZColorScheme::Light);
 
-    SpawnDetached({ "gsettings", "set", "org.gnome.desktop.interface", "color-scheme", dark ? "prefer-dark" : "default" });
+    CZProcess::SpawnDetached({ "gsettings", "set", "org.gnome.desktop.interface", "color-scheme", dark ? "prefer-dark" : "default" });
 }
 
 /* ----------------------------------------- Night Shift ----------------------------------------- */
@@ -669,9 +670,9 @@ void Controls::lock() noexcept
     // Cuarzo's lock screen (cz-doorman), another session-lock client, or ask logind (whatever
     // locker listens for it).
     if (InPath("cz-doorman-lock"))
-        SpawnDetached({ "cz-doorman-lock" });
+        CZProcess::SpawnDetached({ "cz-doorman-lock" });
     else if (InPath("swaylock"))
-        SpawnDetached({ "swaylock", "-f", "-c", "000000" });
+        CZProcess::SpawnDetached({ "swaylock", "-f", "-c", "000000" });
     else
         logindCall("Lock", true);
 }
@@ -680,11 +681,11 @@ void Controls::openSettings() noexcept
 {
     // Cuarzo's, else another desktop's (GNOME Settings refuses to run outside GNOME without this)
     if (InPath("cz-settings"))
-        SpawnDetached({ "cz-settings" });
+        CZProcess::SpawnDetached({ "cz-settings" });
     else if (InPath("gnome-control-center"))
-        SpawnDetached({ "gnome-control-center" }, { "XDG_CURRENT_DESKTOP=GNOME" });
+        CZProcess::SpawnDetached({ "gnome-control-center" }, { "XDG_CURRENT_DESKTOP=GNOME" });
     else if (InPath("systemsettings"))
-        SpawnDetached({ "systemsettings" });
+        CZProcess::SpawnDetached({ "systemsettings" });
     else
         Log(CZWarning, CZLN, "No system settings app found (cz-settings, gnome-control-center, systemsettings)");
 }
@@ -692,7 +693,7 @@ void Controls::openSettings() noexcept
 void Controls::openWiFiSettings() noexcept
 {
     if (InPath("cz-settings"))
-        SpawnDetached({ "cz-settings", "wifi" });
+        CZProcess::SpawnDetached({ "cz-settings", "wifi" });
     else
         openSettings();
 }
@@ -700,7 +701,7 @@ void Controls::openWiFiSettings() noexcept
 void Controls::openSoundSettings() noexcept
 {
     if (InPath("cz-settings"))
-        SpawnDetached({ "cz-settings", "sound" });
+        CZProcess::SpawnDetached({ "cz-settings", "sound" });
     else
         openSettings();
 }

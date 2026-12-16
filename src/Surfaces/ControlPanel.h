@@ -84,7 +84,6 @@ public:
         void pointerEnterEvent(const CZPointerEnterEvent &e) override;
         void pointerLeaveEvent(const CZPointerLeaveEvent &e) override;
         void pointerButtonEvent(const CZPointerButtonEvent &e) override;
-        void colorSchemeEvent(const CZColorSchemeEvent &e) override;
     private:
         void updateColors() noexcept;
         AKRoundSolidColor m_badge;
@@ -111,7 +110,6 @@ public:
         void pointerEnterEvent(const CZPointerEnterEvent &e) override;
         void pointerLeaveEvent(const CZPointerLeaveEvent &e) override;
         void pointerButtonEvent(const CZPointerButtonEvent &e) override;
-        void colorSchemeEvent(const CZColorSchemeEvent &e) override;
     private:
         void updateColors() noexcept;
         AKWiFiIcon m_signal { 100, 16, this };
@@ -127,9 +125,7 @@ public:
     {
     public:
         Card(YGFlexDirection direction, AKNode *parent) noexcept;
-    protected:
-        void colorSchemeEvent(const CZColorSchemeEvent &e) override;
-    private:
+        private:
         void updateColors() noexcept;
         AKBackgroundBoxShadowEffect m_shadow;
     };
@@ -145,7 +141,6 @@ public:
         void pointerEnterEvent(const CZPointerEnterEvent &e) override;
         void pointerLeaveEvent(const CZPointerLeaveEvent &e) override;
         void pointerButtonEvent(const CZPointerButtonEvent &e) override;
-        void colorSchemeEvent(const CZColorSchemeEvent &e) override;
     private:
         void updateColors() noexcept;
         AKImageFrame m_icon { this };

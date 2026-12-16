@@ -70,8 +70,7 @@ namespace
 
 ShortcutLabel::ShortcutLabel(AKNode *parent) noexcept : AKBakeable(parent)
 {
-    const SkRegion empty;
-    setInputRegion(&empty);
+    setPassive();
     onColorSchemeChanged.subscribe(this, [this](CZColorScheme){ setColor(m_color); });
     relayout();
 }
