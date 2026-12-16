@@ -681,11 +681,11 @@ void Controls::openSettings() noexcept
 {
     // Cuarzo's, else another desktop's (GNOME Settings refuses to run outside GNOME without this)
     if (InPath("cz-settings"))
-        CZProcess::SpawnDetached({ "cz-settings" });
+        MApp::Get()->launch({ "cz-settings" });
     else if (InPath("gnome-control-center"))
-        CZProcess::SpawnDetached({ "gnome-control-center" }, { "XDG_CURRENT_DESKTOP=GNOME" });
+        MApp::Get()->launch({ "gnome-control-center" }, { "XDG_CURRENT_DESKTOP=GNOME" });
     else if (InPath("systemsettings"))
-        CZProcess::SpawnDetached({ "systemsettings" });
+        MApp::Get()->launch({ "systemsettings" });
     else
         Log(CZWarning, CZLN, "No system settings app found (cz-settings, gnome-control-center, systemsettings)");
 }
@@ -693,7 +693,7 @@ void Controls::openSettings() noexcept
 void Controls::openWiFiSettings() noexcept
 {
     if (InPath("cz-settings"))
-        CZProcess::SpawnDetached({ "cz-settings", "wifi" });
+        MApp::Get()->launch({ "cz-settings", "wifi" });
     else
         openSettings();
 }
@@ -701,7 +701,7 @@ void Controls::openWiFiSettings() noexcept
 void Controls::openSoundSettings() noexcept
 {
     if (InPath("cz-settings"))
-        CZProcess::SpawnDetached({ "cz-settings", "sound" });
+        MApp::Get()->launch({ "cz-settings", "sound" });
     else
         openSettings();
 }

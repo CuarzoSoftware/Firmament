@@ -1,5 +1,6 @@
 #include <Apps/AppActions.h>
 #include <Nodes/MenuRow.h>
+#include <CZ/Marco/MApp.h>
 #include <CZ/Marco/Nodes/MMenuView.h>
 #include <Core/Firmament.h>
 #include <Core/Log.h>
@@ -385,6 +386,11 @@ void AppActions::activateDesktopAction(const std::string &id) noexcept
         }
     }
 
-    if (!it->exec.empty() && !m_entry->launch(it->exec))
-        Log(CZWarning, CZLN, "[AppActions] Failed to launch {} action {}", m_entry->id, id);
+    if (it->exec.empty())
+        return;
+
+    MApp::Get()->requestActivationToken([entry = m_entry, exec = it->exec, id](const std::string &token){
+        if (!entry->launch(exec, {}, nullptr, token))
+            Log(CZWarning, CZLN, "[AppActions] Failed to launch {} action {}", entry->id, id);
+    });
 }

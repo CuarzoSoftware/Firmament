@@ -1,6 +1,7 @@
 #include <Menus/SystemMenu.h>
 #include <Nodes/MenuRow.h>
 #include <Models/MenuModel.h>
+#include <CZ/Marco/MApp.h>
 #include <Core/Firmament.h>
 #include <Core/Controls.h>
 #include <Core/Log.h>
@@ -56,7 +57,7 @@ SystemMenu::SystemMenu() noexcept
     auto *store { addAction(m_menu, "App Store…") };
     store->onClicked = []{
         if (auto entry { SoftwareCenter() })
-            entry->launch();
+            MApp::Get()->requestActivationToken([entry](const std::string &token){ entry->launch(entry->exec, {}, nullptr, token); });
     };
     store->setHidden(!SoftwareCenter());
 

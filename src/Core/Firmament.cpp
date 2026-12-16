@@ -47,7 +47,6 @@
 #include <Heaven/Bar/HNWithEnabled.h>
 #include <Heaven/Bar/HNWithVisible.h>
 #include <Core/Events/CZInputEvent.h>
-#include "firmament-xdg-activation-v1-client.h"
 
 static Firmament *_firm;
 
@@ -679,28 +678,6 @@ void Firmament::openTopbarMenu(TopbarItem *item, const CZInputEvent *grab, bool 
     next->openUnder(tb, item, grab, selectFirst);
 }
 
-namespace
-{
-    struct ActivationTokenRequest
-    {
-        std::function<void(const std::string &)> done;
-    };
-
-    void ActivationTokenDone(void *data, xdg_activation_token_v1 *token, const char *string)
-    {
-        std::unique_ptr<ActivationTokenRequest> request { static_cast<ActivationTokenRequest*>(data) };
-        xdg_activation_token_v1_destroy(token);
-        // Louvre answers refused requests with this placeholder: no token then
-        const bool valid { string && string[0] && std::strcmp(string, "INVALID_TOKEN") != 0 };
-        Log(CZDebug, CZLN, "Activation token for the click: {}", valid ? "granted" : "refused");
-
-        if (request->done)
-            request->done(valid ? string : "");
-    }
-
-    const xdg_activation_token_v1_listener ActivationTokenListener { ActivationTokenDone };
-}
-
 void Firmament::afterActivationTokens(std::function<void()> fn) noexcept
 {
     if (!fn)
@@ -730,40 +707,8 @@ void Firmament::requestActivationToken(std::function<void(const std::string &)> 
         }
     };
 
-    auto app { MApp::Get() };
-    wl_surface *surface { nullptr };
-
-    // Any of our mapped surfaces: the compositor relates the token to the input event, not to it
-    for (MScreen *s : marco->screens())
-        if (auto *tb { static_cast<TopbarSurface*>(s->userData) }; tb && tb->wlSurface())
-        {
-            surface = tb->wlSurface();
-            break;
-        }
-
-    const auto &button { AKApp::Get()->pointer().history().button };
-    const auto &key { AKApp::Get()->keyboard().history().key };
-    const UInt32 serial { std::max(button.serial, key.serial) };
-
-    if (!app || !app->wl.activation || !app->wl.seat || serial == 0)
-    {
-        done({});
-        return;
-    }
-
-    auto *request { new ActivationTokenRequest { std::move(done) } };
-    auto *token { xdg_activation_v1_get_activation_token(app->wl.activation) };
-    xdg_activation_token_v1_add_listener(token, &ActivationTokenListener, request);
-    xdg_activation_token_v1_set_serial(token, serial, app->wl.seat);
-
-    if (surface)
-        xdg_activation_token_v1_set_surface(token, surface);
-
-    // The app the click is for, so the compositor knows who will use it
-    if (heaven && !heaven->activeClientAppId().empty())
-        xdg_activation_token_v1_set_app_id(token, heaven->activeClientAppId().c_str());
-
-    xdg_activation_token_v1_commit(token);
+    // For the app the click is for
+    marco->requestActivationToken(std::move(done), heaven ? heaven->activeClientAppId() : std::string {});
 }
 
 void Firmament::toggleControlPanel(TopbarSurface *topbar, const CZInputEvent *grab) noexcept
