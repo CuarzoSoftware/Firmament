@@ -20,16 +20,10 @@ constexpr float TOPBAR_MAX_SCALE { 2.f };
 constexpr float TOPBAR_DEFAULT_SCALE { 1.2f }; // Until one is chosen (see Firmament::setUIScale())
 constexpr float TOPBAR_SIDE_PADDING { 12.f };
 
-constexpr float MENU_MIN_WIDTH { 200.f };
-constexpr float MENU_MIN_HEIGHT { 24.f };
+constexpr float MENU_MIN_WIDTH { 275.f };      // with the padding of the item column
 constexpr float MENU_VPADDING { 5.f };   // top/bottom padding of the item column
 constexpr float MENU_HPADDING { 5.f };   // left/right padding of the item column
-constexpr float MENU_ITEM_HEIGHT { 24.f };
-constexpr float MENU_ITEM_HPADDING { 8.f };
-constexpr float MENU_ITEM_RADIUS { 5.f };
 constexpr float MENU_ICON_SIZE { 16.f };
-constexpr float MENU_ITEM_GAP { 12.f };  // gap between title and the trailing shortcut/arrow
-constexpr float MENU_DIVIDER_VMARGIN { 4.f };
 
 constexpr float ITEM_FONT_SIZE { 12.f };
 
@@ -47,12 +41,7 @@ class MenuSurface;
 
 // Nodes — custom AK widgets.
 class TopbarItem;
-class MenuItem;
-class MenuItemsContainer;
-class Action;
-class Toggle;
-class Divider;
-class SubMenu;
+class MenuRow;
 
 // Models — app-side models stored in HNObject::userData (only topbars and menus need one).
 class TopbarModel;

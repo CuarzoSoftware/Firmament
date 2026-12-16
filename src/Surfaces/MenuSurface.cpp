@@ -1,29 +1,17 @@
 #include <Surfaces/MenuSurface.h>
-#include <Core/CZWeak.h>
-#include <Core/CZTimer.h>
-#include <cmath>
-#include <algorithm>
 #include <Surfaces/TopbarSurface.h>
 #include <Models/MenuModel.h>
-#include <Nodes/MenuItemsContainer.h>
-#include <Nodes/MenuItem.h>
-#include <Nodes/SubMenu.h>
+#include <Nodes/MenuRow.h>
 #include <Core/Firmament.h>
-#include <Nodes/Divider.h>
+#include <Core/CZWeak.h>
 #include <Core/Events/CZKeyboardKeyEvent.h>
-#include <xkbcommon/xkbcommon-keysyms.h>
-#include <cassert>
+#include <cmath>
 
 using CZ::HNBarAPI::HNMenu;
 
 MenuSurface::MenuSurface() noexcept
 {
-    m_uiScale = 0.f;
     setUIScale(1.f);
-
-    setKeyboardFocusable(true); // Gets the keys (see keyboardKeyEvent())
-    menuItemOutline.layout().setPositionType(YGPositionTypeAbsolute);
-    menuItemOutline.layout().setWidthPercent(100.f);
 
     onWillMap.subscribe(this, [this]{
         if (!beforeMap)
@@ -33,7 +21,7 @@ MenuSurface::MenuSurface() noexcept
         cb();
     });
 
-    // When this popup hides, drop its selection and close its open submenu. If it was the active
+    // When this popup hides, close its open submenu. If it was the active
     // topbar menu (and nothing replaced it), Firmament hides the topbar item's selection outline.
     onMappedChanged.subscribe(this, [this]{
         if (mapped())
@@ -42,7 +30,7 @@ MenuSurface::MenuSurface() noexcept
             return;
         }
 
-        setActiveMenuItem(nullptr);
+        closeSubMenu();
 
         // Balances the aboutToShow() sent before it was shown. After the click that closed it, if
         // any (it waits for its activation token)
@@ -59,21 +47,7 @@ MenuSurface::MenuSurface() noexcept
 
 void MenuSurface::host(MenuModel *menu) noexcept
 {
-    MenuItemsContainer *c { menu ? menu->content() : nullptr };
-
-    // Not if another surface took it since (they're pooled: any menu may open in any of them)
-    const bool hosting { m_hostedContent && m_hostedContent->parent() == slot() };
-
-    if (m_hostedContent.get() == c && (!c || hosting))
-        return;
-
-    // Drop the previous menu's selection outline before swapping its content out.
-    setActiveMenuItem(nullptr);
-
-    if (hosting)
-        m_hostedContent->setParent(nullptr);
-
-    m_hostedContent.reset(c);
+    setContent(menu ? menu->content() : nullptr);
     m_hostedHNMenu.reset(menu ? menu->hnMenu() : nullptr);
 
     // Swapped while still shown: the previous app menu is closed, the new one is shown
@@ -84,68 +58,58 @@ void MenuSurface::host(MenuModel *menu) noexcept
 
         m_shownHNMenu = m_hostedHNMenu;
     }
-
-    if (c)
-    {
-        c->setParent(this);
-
-        // Items add themselves while constructed (not yet MenuItems for refreshDividers()): the
-        // last one's divider would stay hidden until another item is added
-        c->refreshDividers();
-        c->refreshShortcuts();
-    }
 }
 
-void MenuSurface::setActiveMenuItem(MenuItem *item) noexcept
+void MenuSurface::activeItemChanged(MMenuItem *item) noexcept
 {
-    // The item being activated keeps the selection while it blinks.
-    if (item == activeMenuItem || m_activating)
-        return;
-    if (item) assert(item->parentWindow() == this);
-
-    if (activeMenuItem)
-        activeMenuItem->setHover(false);
-
-    activeMenuItem = item;
-
-    // A disabled item cannot be selected: don't mutate it (no hover) and don't place the outline
-    // behind it; just hide the outline.
-    if (activeMenuItem && activeMenuItem->enabled())
-    {
-        activeMenuItem->setHover(true);
-        menuItemOutline.setOpacity(1.f); // Restore opacity when the selection moves to another item.
-        menuItemOutline.insertBefore(activeMenuItem);
-        // Its layout's height: the menu may not have been shown yet (selected with the keyboard)
-        const SkScalar height { activeMenuItem->layout().calculatedHeight() };
-        menuItemOutline.layout().setHeight(height > 0.f ? height : SkScalar(activeMenuItem->worldRect().height()));
-        menuItemOutline.layout().setPosition(YGEdgeLeft, 0.f);
-        menuItemOutline.layout().setPosition(YGEdgeTop, activeMenuItem->layout().calculatedTop());
-        scrollToShow(*activeMenuItem); // Selected with the keyboard, maybe scrolled away
-    }
-    else
-        menuItemOutline.setParent(nullptr);
-
-    // Open/close the submenu associated with the active item (a disabled submenu does not open).
-    if (auto *sm { dynamic_cast<SubMenu*>(item) }; sm && sm->submenu && sm->enabled())
-        openSubMenu(sm);
+    // Open/close the submenu of the active item (a disabled submenu does not open).
+    if (item && item->enabled() && hasSubmenu(*item))
+        openSubMenu(static_cast<MenuRow*>(item));
     else
         closeSubMenu();
 }
 
-void MenuSurface::setOutlinePressed(bool pressed) noexcept
+bool MenuSurface::hasSubmenu(const MMenuItem &item) const noexcept
 {
-    menuItemOutline.setOpacity(pressed ? 0.8f : 1.f);
+    auto *row { dynamic_cast<const MenuRow*>(&item) };
+    return row && row->model();
 }
 
-void MenuSurface::openSubMenu(SubMenu *item, bool selectFirst) noexcept
+MMenu *MenuSurface::shownSubmenu() const noexcept
 {
-    MenuModel *model { item->submenu };
+    return subMenu && subMenu->mapped() ? subMenu.get() : nullptr;
+}
+
+void MenuSurface::enterSubmenu(MMenuItem &item) noexcept
+{
+    // Its first item is selected once open: an app's submenu may wait for its app first
+    openSubMenu(static_cast<MenuRow*>(&item), true);
+}
+
+void MenuSurface::leaveSubmenu() noexcept
+{
+    closeSubMenu();
+}
+
+void MenuSurface::moveOut(int direction, const CZKeyboardKeyEvent &event) noexcept
+{
+    GetFirm()->moveActiveTopbarItem(direction, &event);
+}
+
+void MenuSurface::dismiss() noexcept
+{
+    GetFirm()->setActiveTopbarItem(nullptr);
+}
+
+void MenuSurface::openSubMenu(MenuRow *item, bool selectFirst) noexcept
+{
+    MenuModel *model { item->model() };
 
     if (!model)
         return;
 
     // Already showing this submenu.
-    if (subMenu && subMenu->hostedContent() == model->content())
+    if (subMenu && &subMenu->content() == model->content())
     {
         if (selectFirst)
             subMenu->selectFirst();
@@ -165,9 +129,9 @@ void MenuSurface::openSubMenu(SubMenu *item, bool selectFirst) noexcept
     {
         m_pendingSubMenu.reset(item);
 
-        hn->aboutToShow([request, selectFirst, weakSelf = CZWeak<MenuSurface>(this), weakItem = CZWeak<SubMenu>(item), weakMenu = CZWeak<HNMenu>(hn)]{
+        hn->aboutToShow([request, selectFirst, weakSelf = CZWeak<MenuSurface>(this), weakItem = CZWeak<MenuRow>(item), weakMenu = CZWeak<HNMenu>(hn)]{
             if (!weakSelf || request != weakSelf->m_subMenuRequest || !weakItem ||
-                weakSelf->activeMenuItem.get() != weakItem.get() || !weakSelf->mapped())
+                weakSelf->content().activeItem() != weakItem.get() || !weakSelf->mapped())
             {
                 // Superseded (another item, or closed): balance the aboutToShow()
                 if (weakMenu)
@@ -184,9 +148,9 @@ void MenuSurface::openSubMenu(SubMenu *item, bool selectFirst) noexcept
     showSubMenu(item, selectFirst);
 }
 
-void MenuSurface::showSubMenu(SubMenu *item, bool selectFirst) noexcept
+void MenuSurface::showSubMenu(MenuRow *item, bool selectFirst) noexcept
 {
-    MenuModel *model { item->submenu };
+    MenuModel *model { item->model() };
 
     if (!model)
         return;
@@ -195,13 +159,12 @@ void MenuSurface::showSubMenu(SubMenu *item, bool selectFirst) noexcept
     // grew past its edge
     bool empty { true };
 
-    if (auto *content { model->content() })
-        for (AKNode *child : content->children())
-            if (auto *i { dynamic_cast<MenuItem*>(child) }; i && i->visible() && !dynamic_cast<Divider*>(i))
-            {
-                empty = false;
-                break;
-            }
+    for (AKNode *child : model->content()->children())
+        if (auto *row { dynamic_cast<MenuRow*>(child) }; row && !row->hidden())
+        {
+            empty = false;
+            break;
+        }
 
     if (empty)
     {
@@ -253,8 +216,7 @@ void MenuSurface::refreshSize() noexcept
 
 void MenuSurface::setUIScale(float scale) noexcept
 {
-    if (m_hostedContent)
-        m_hostedContent->setUIScale(scale);
+    content().setStyle(MenuRowStyle(scale));
 
     if (m_uiScale == scale)
         return;
@@ -264,8 +226,7 @@ void MenuSurface::setUIScale(float scale) noexcept
     slot()->layout().setPadding(YGEdgeHorizontal, MENU_HPADDING * scale);
     // On the items, not the surface: MPopup sets the surface's own minimum (its corners) on each
     // render, so a menu measured after its first render was narrower (see refreshSize())
-    slot()->layout().setMinWidth(275 * scale);
-    menuItemOutline.setBorderRadius(CZBorderRadius::Make(Int32(std::round(4 * scale))));
+    slot()->layout().setMinWidth(MENU_MIN_WIDTH * scale);
 }
 
 void MenuSurface::openUnder(MSurface *parent, AKNode *anchorItem, const CZInputEvent *grab, bool select) noexcept
@@ -283,137 +244,9 @@ void MenuSurface::openUnder(MSurface *parent, AKNode *anchorItem, const CZInputE
 
     refreshSize();
     setMapped(true);
-    setKeyboardFocus(true);
 
     if (select)
         selectFirst();
-}
-
-std::vector<MenuItem*> MenuSurface::selectableItems() const noexcept
-{
-    std::vector<MenuItem*> items;
-
-    if (!m_hostedContent)
-        return items;
-
-    for (AKNode *child : m_hostedContent->children())
-    {
-        auto *item { dynamic_cast<MenuItem*>(child) };
-
-        if (item && item->visible() && item->enabled() && !dynamic_cast<Divider*>(item))
-            items.push_back(item);
-    }
-
-    return items;
-}
-
-void MenuSurface::selectFirst() noexcept
-{
-    const auto items { selectableItems() };
-
-    if (!items.empty())
-        setActiveMenuItem(items.front());
-}
-
-void MenuSurface::keyboardKeyEvent(const CZKeyboardKeyEvent &e)
-{
-    MMenu::keyboardKeyEvent(e);
-
-    if (!e.isPressed || m_activating)
-        return;
-
-    // The keys go to the deepest menu with a selection (submenus get them through this one)
-    MenuSurface *parentMenu { nullptr };
-    MenuSurface *menu { this };
-
-    while (menu->subMenu && menu->subMenu->mapped() && menu->subMenu->activeMenuItem && !menu->subMenu->m_activating)
-    {
-        parentMenu = menu;
-        menu = menu->subMenu.get();
-    }
-
-    if (menu->m_activating)
-        return;
-
-    MenuItem *active { menu->activeMenuItem.get() };
-    auto *subMenuItem { dynamic_cast<SubMenu*>(active) };
-    const bool hasSubMenu { subMenuItem && subMenuItem->submenu && subMenuItem->enabled() };
-
-    // Into the selected item's submenu, its first item selected (once open: an app's submenu may
-    // wait for its app first)
-    const auto enterSubMenu = [menu, subMenuItem]{
-        menu->openSubMenu(subMenuItem, true);
-    };
-
-    // Back from a submenu to its item
-    const auto leaveSubMenu = [parentMenu]{
-        parentMenu->closeSubMenu();
-    };
-
-    switch (e.symbol)
-    {
-    case XKB_KEY_Down:
-    case XKB_KEY_KP_Down:
-    case XKB_KEY_Up:
-    case XKB_KEY_KP_Up:
-    {
-        const auto items { menu->selectableItems() };
-
-        if (items.empty())
-            break;
-
-        const bool down { e.symbol == XKB_KEY_Down || e.symbol == XKB_KEY_KP_Down };
-        const auto it { std::find(items.begin(), items.end(), active) };
-        size_t i;
-
-        if (it == items.end())
-            i = down ? 0 : items.size() - 1;
-        else
-            i = (size_t(it - items.begin()) + (down ? 1 : items.size() - 1)) % items.size();
-
-        menu->setActiveMenuItem(items[i]);
-        break;
-    }
-    case XKB_KEY_Right:
-    case XKB_KEY_KP_Right:
-        if (hasSubMenu)
-            enterSubMenu();
-        else
-            GetFirm()->moveActiveTopbarItem(1, &e);
-        break;
-    case XKB_KEY_Left:
-    case XKB_KEY_KP_Left:
-        if (parentMenu)
-            leaveSubMenu();
-        else
-            GetFirm()->moveActiveTopbarItem(-1, &e);
-        break;
-    case XKB_KEY_Return:
-    case XKB_KEY_KP_Enter:
-    case XKB_KEY_space:
-        if (hasSubMenu)
-            enterSubMenu();
-        else if (active && active->enabled() && !dynamic_cast<Divider*>(active))
-            Activate(*active);
-        break;
-    case XKB_KEY_Escape:
-        if (parentMenu)
-            leaveSubMenu();
-        else
-            GetFirm()->setActiveTopbarItem(nullptr);
-        break;
-    case XKB_KEY_Home:
-    case XKB_KEY_KP_Home:
-        menu->selectFirst();
-        break;
-    case XKB_KEY_End:
-    case XKB_KEY_KP_End:
-        if (const auto items { menu->selectableItems() }; !items.empty())
-            menu->setActiveMenuItem(items.back());
-        break;
-    default:
-        break;
-    }
 }
 
 void MenuSurface::openToRight(MSurface *parent, AKNode *anchorItem) noexcept
@@ -433,53 +266,4 @@ void MenuSurface::openToRight(MSurface *parent, AKNode *anchorItem) noexcept
         anchorItem->layout().calculatedHeight()));
     refreshSize();
     setMapped(true);
-}
-
-void MenuSurface::Activate(MenuItem &item) noexcept
-{
-    auto *menu { dynamic_cast<MenuSurface*>(item.parentWindow()) };
-
-    const auto run = [](MenuItem *i) {
-        if (i->onClicked)
-            i->onClicked();
-
-        // Dismiss the whole menu chain after activating the item.
-        GetFirm()->setActiveTopbarItem(nullptr);
-    };
-
-    if (!menu)
-    {
-        run(&item);
-        return;
-    }
-
-    if (menu->m_activating)
-        return;
-
-    menu->m_activating = true;
-
-    // The highlight blinks once (off, on, like macOS), then the click.
-    static constexpr UInt32 StepMs { 70 };
-    static constexpr int Steps { 2 };
-
-    for (int i = 1; i <= Steps; i++)
-    {
-        CZTimer::OneShot(StepMs * i, [run, weakMenu = CZWeak<MenuSurface>(menu), weakItem = CZWeak<MenuItem>(&item), on = i % 2 == 0, last = i == Steps](CZTimer *) {
-            if (!weakMenu || !weakItem)
-            {
-                if (weakMenu && last)
-                    weakMenu->m_activating = false;
-                return;
-            }
-
-            weakMenu->menuItemOutline.setOpacity(on ? 1.f : 0.f);
-            weakItem->setHover(on);
-
-            if (!last)
-                return;
-
-            weakMenu->m_activating = false;
-            run(weakItem.get());
-        });
-    }
 }

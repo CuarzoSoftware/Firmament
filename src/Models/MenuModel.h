@@ -2,6 +2,7 @@
 #define MENUMODEL_H
 
 #include <Core/Types.h>
+#include <CZ/Marco/Marco.h>
 #include <Heaven/Bar/HNObject.h>
 #include <Heaven/HNIconPixels.h>
 #include <string>
@@ -19,10 +20,10 @@ using namespace CZ::HNBarAPI;
  *
  * A menu shows up in two possible ways depending on where it lives:
  *  - as a topbar item (child of a topbar): a TopbarItem per screen.
- *  - as a submenu item (child of another menu): a single SubMenu node.
- * The model does NOT own a MenuSurface: it only owns its MenuItemsContainer (the item rows). When it
- * is activated, the opener (Firmament for topbar menus, a MenuSurface for submenus) reparents that
- * container into one of its two pooled MenuSurfaces. The topbar/submenu nodes point back to the model.
+ *  - as a submenu item (child of another menu): a single MenuRow.
+ * The model does NOT own a MenuSurface: it only owns its MMenuView (the item rows). When it
+ * is activated, the opener (Firmament for topbar menus, a MenuSurface for submenus) shows that
+ * view in one of its two pooled MenuSurfaces. The topbar/submenu nodes point back to the model.
  */
 class MenuModel
 {
@@ -45,7 +46,7 @@ public:
     void setVisible(bool visible) noexcept;
     bool visible() const noexcept { return m_visible; }
 
-    MenuItemsContainer *content() noexcept;      ///< The item rows (lazy-created); reparented into a MenuSurface when shown.
+    MMenuView *content() noexcept;      ///< The item rows (lazy-created); shown in a MenuSurface.
 
     TopbarItem *topbarItem(TopbarSurface *surface) noexcept;  ///< Per-screen topbar node (lazy).
     void removeTopbarItem(TopbarSurface *surface) noexcept;
@@ -55,7 +56,7 @@ public:
     static void RemoveTopbarItems(TopbarSurface *surface) noexcept;
     void detachTopbarItems() noexcept;
 
-    SubMenu *subMenuItem() noexcept;             ///< Single submenu node (lazy).
+    MenuRow *subMenuItem() noexcept;             ///< Single submenu node (lazy).
     void detachSubMenuItem() noexcept;
 
     void detach() noexcept;                       ///< Detach every representation from its parent.
@@ -70,9 +71,9 @@ private:
     bool m_enabled { true };
     bool m_visible { true };
 
-    std::unique_ptr<MenuItemsContainer> m_content;
+    std::unique_ptr<MMenuView> m_content;
     std::unordered_map<TopbarSurface*, std::unique_ptr<TopbarItem>> m_topbarItems;
-    std::unique_ptr<SubMenu> m_subMenuItem;
+    std::unique_ptr<MenuRow> m_subMenuItem;
 };
 
 #endif // MENUMODEL_H

@@ -8,7 +8,7 @@
 #include <string>
 
 namespace CZ { class MDialog; }
-class Action;
+class MenuRow;
 
 /**
  * @brief The menu opened by the system (Cuarzo) logo at the far left of every topbar, like the
@@ -40,7 +40,7 @@ private:
     void showAbout() noexcept;
 
     MenuModel *m_menu {};
-    Action *m_forceQuit {};
+    MenuRow *m_forceQuit {};
     std::string m_appName;
     CZ::UInt32 m_appPid { 0 };
     std::unique_ptr<CZ::MDialog> m_dialog; // The one shown (replaced by the next)

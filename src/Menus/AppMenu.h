@@ -31,10 +31,10 @@ public:
 
 private:
     MenuModel *m_menu {};
-    Action *m_about {};
-    Action *m_settings {};
-    Action *m_hide {};
-    Action *m_quit {};
+    MenuRow *m_about {};
+    MenuRow *m_settings {};
+    MenuRow *m_hide {};
+    MenuRow *m_quit {};
 };
 
 #endif // APPMENU_H

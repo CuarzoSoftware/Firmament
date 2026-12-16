@@ -1,6 +1,6 @@
 #include <Menus/NativeMenus.h>
+#include <Nodes/MenuRow.h>
 #include <Models/MenuModel.h>
-#include <Nodes/Action.h>
 #include <Core/Firmament.h>
 #include <Heaven/Bar/HNBar.h>
 

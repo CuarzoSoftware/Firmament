@@ -11,15 +11,12 @@
 #include <Models/MenuModel.h>
 #include <Surfaces/TopbarSurface.h>
 #include <Surfaces/MenuSurface.h>
-#include <Nodes/MenuItemsContainer.h>
+#include <Nodes/MenuRow.h>
+#include <CZ/Marco/Nodes/MMenuView.h>
+#include <CZ/Marco/Nodes/MMenuDivider.h>
 #include <Nodes/TopbarItem.h>
 #include <AK/AKApp.h>
 #include <algorithm>
-#include <Nodes/MenuItem.h>
-#include <Nodes/Action.h>
-#include <Nodes/Toggle.h>
-#include <Nodes/Divider.h>
-#include <Nodes/SubMenu.h>
 #include <Menus/SystemMenu.h>
 #include <CZ/Services/SVNotificationsClient.h>
 #include <CZ/Core/CZBus.h>
@@ -88,6 +85,26 @@ static bool hnVisible(HNObject *o) noexcept
     return w ? w->visible() : true;
 }
 
+// Node representing an action/toggle/divider (their node is stored directly in userData).
+static MMenuItem *itemNode(HNObject *o) noexcept
+{
+    switch (o->type())
+    {
+    case HNObject::Action:
+    case HNObject::Toggle:
+    case HNObject::Divider:
+        return static_cast<MMenuItem*>(o->userData);
+    default:
+        return nullptr;
+    }
+}
+
+// The row of an action or toggle.
+static MenuRow *rowOf(HNObject *o) noexcept
+{
+    return dynamic_cast<MenuRow*>(itemNode(o));
+}
+
 // Applies the object's icon pixels (if any) to its node or menu model.
 static void applyIconPixels(HNObject *o) noexcept
 {
@@ -101,7 +118,7 @@ static void applyIconPixels(HNObject *o) noexcept
         if (auto *m { MenuModel::From(o) })
             m->setIconPixels(w->iconPixels(), w->isFlat());
     }
-    else if (auto *n { static_cast<MenuItem*>(o->userData) }; n && o->type() != HNObject::Topbar)
+    else if (auto *n { o->type() == HNObject::Action ? rowOf(o) : nullptr }) // Toggles have their mark
         n->setIconPixels(w->iconPixels(), w->isFlat());
 }
 
@@ -118,20 +135,6 @@ static bool hnEnabled(HNObject *o) noexcept
 {
     auto *w { dynamic_cast<HNWithEnabled*>(o) };
     return w ? w->enabled() : true;
-}
-
-// Node representing an action/toggle/divider (their node is stored directly in userData).
-static MenuItem *itemNode(HNObject *o) noexcept
-{
-    switch (o->type())
-    {
-    case HNObject::Action:
-    case HNObject::Toggle:
-    case HNObject::Divider:
-        return static_cast<MenuItem*>(o->userData);
-    default:
-        return nullptr;
-    }
 }
 
 // The AK node an object contributes to its parent MENU's popup content.
@@ -557,31 +560,17 @@ static std::string indent(int depth) noexcept { return std::string(depth * 2, ' 
 // Logs a single menu item node (and, for submenus, recurses into their content).
 static void logItemNode(AKNode *n, int depth) noexcept
 {
-    if (auto *sm = dynamic_cast<SubMenu*>(n))
+    if (auto *row = dynamic_cast<MenuRow*>(n))
     {
-        Log(CZDebug, "{}> Menu: '{}'", indent(depth), sm->text.text());
-        if (sm->submenu)
-            for (AKNode *child : sm->submenu->content()->children())
+        Log(CZDebug, "{}{} '{}'   [{}]", indent(depth), row->model() ? "> Menu:" : "-", row->text.text(),
+            row->shortcut ? row->shortcut->shortcut().toSymbols() : "");
+
+        if (row->model())
+            for (AKNode *child : row->model()->content()->children())
                 logItemNode(child, depth + 1);
     }
-    else if (auto *a = dynamic_cast<Action*>(n))
-    {
-        if (a->shortcut)
-            Log(CZDebug, "{}- Action: '{}'   [{}]", indent(depth), a->text.text(), a->shortcut->shortcut().toSymbols());
-        else
-            Log(CZDebug, "{}- Action: '{}'", indent(depth), a->text.text());
-    }
-    else if (auto *t = dynamic_cast<Toggle*>(n))
-    {
-        Log(CZDebug, "{}- Toggle: [{}] '{}'", indent(depth), t->icon.visible() ? "x" : " ", t->text.text());
-    }
-    else if (auto *d = dynamic_cast<Divider*>(n))
-    {
-        if (d->text)
-            Log(CZDebug, "{}- Divider: '{}'", indent(depth), d->text->text());
-        else
-            Log(CZDebug, "{}- Divider", indent(depth));
-    }
+    else if (auto *d = dynamic_cast<MMenuDivider*>(n))
+        Log(CZDebug, "{}- Divider: '{}'", indent(depth), d->title ? d->title->text() : "");
 }
 
 static void logMenuModel(MenuModel *m, int depth) noexcept
@@ -658,7 +647,7 @@ void Firmament::setActiveTopbarItem(TopbarItem *item, const CZInputEvent *grab, 
         tb->setActiveItem(item);
 
         // Its menu is still the one shown (back from an item whose app didn't answer yet): keep it
-        if (m_activeMenu && m_activeMenu->mapped() && m_activeMenu->hostedContent() == item->menu->content())
+        if (m_activeMenu && m_activeMenu->mapped() && &m_activeMenu->content() == item->menu->content())
         {
             m_topbarMenuRequest++;
             m_pendingTopbarItem.reset();
@@ -730,7 +719,7 @@ void Firmament::openTopbarMenu(TopbarItem *item, const CZInputEvent *grab, bool 
             m_prevMenu->setMapped(false);
     };
 
-    // The keyboard is grabbed (see MenuSurface::keyboardKeyEvent())
+    // The keyboard is grabbed (see MMenu)
     next->openUnder(tb, item, grab, selectFirst);
 }
 
@@ -947,11 +936,12 @@ void Firmament::initHeaven() noexcept
 
     heaven->onObjectTitleChanged.subscribe(this, [](HNObject *o){
         if (o->type() == HNObject::Menu) { if (auto *m { MenuModel::From(o) }) m->setTitle(hnTitle(o)); }
-        else if (auto *n { itemNode(o) }) n->setText(hnTitle(o));
+        else if (auto *row { rowOf(o) }) row->setText(hnTitle(o));
+        else if (auto *divider { dynamic_cast<MMenuDivider*>(itemNode(o)) }) divider->setTitle(hnTitle(o));
     });
     heaven->onObjectIconChanged.subscribe(this, [](HNObject *o){
         if (o->type() == HNObject::Menu) { if (auto *m { MenuModel::From(o) }) m->setIconName(hnIcon(o)); }
-        else if (auto *n { itemNode(o) }) n->setIconName(hnIcon(o));
+        else if (o->type() == HNObject::Action && rowOf(o)) rowOf(o)->setIconName(hnIcon(o));
     });
     heaven->onObjectIconPixelsChanged.subscribe(this, [](HNObject *o){ applyIconPixels(o); });
     heaven->onObjectIconFlatChanged.subscribe(this, [](HNObject *o){
@@ -959,7 +949,7 @@ void Firmament::initHeaven() noexcept
             applyIconPixels(o);
     });
     heaven->onObjectShortcutChanged.subscribe(this, [](HNObject *o){
-        if (auto *n { itemNode(o) }) n->setShortcut(hnShortcut(o));
+        if (auto *n { rowOf(o) }) n->setShortcut(hnShortcut(o));
     });
     heaven->onObjectVisibleChanged.subscribe(this, [this](HNObject *o){
         if (o->type() == HNObject::Menu)
@@ -974,14 +964,14 @@ void Firmament::initHeaven() noexcept
             n->setHidden(!hnVisible(o));
     });
     heaven->onToggleStyleChanged.subscribe(this, [](HNToggle *t){
-        if (auto *n { dynamic_cast<Toggle*>(itemNode(t)) }) n->setStyle(t->style());
+        if (auto *n { rowOf(t) }) n->setToggle(t->style(), t->state());
     });
     heaven->onObjectEnabledChanged.subscribe(this, [](HNObject *o){
         if (o->type() == HNObject::Menu) { if (auto *m { MenuModel::From(o) }) m->setEnabled(hnEnabled(o)); }
-        else if (auto *n { itemNode(o) }) n->setEnabled(hnEnabled(o));
+        else if (auto *n { rowOf(o) }) n->setEnabled(hnEnabled(o));
     });
     heaven->onToggleCheckedChanged.subscribe(this, [](HNToggle *t){
-        if (auto *n { dynamic_cast<Toggle*>(itemNode(t)) }) n->setState(t->state());
+        if (auto *n { rowOf(t) }) n->setToggle(t->style(), t->state());
     });
 
     heaven->onObjectParentChanged.subscribe(this, [this](HNObject *o){
@@ -1012,34 +1002,34 @@ void Firmament::onObjectCreated(HNObject *o) noexcept
         break;
     case HNObject::Action:
     {
-        auto *n { new Action(hnTitle(o)) };
+        auto *n { new MenuRow(hnTitle(o)) };
         n->setIconName(hnIcon(o));
         n->setShortcut(hnShortcut(o));
         n->setEnabled(hnEnabled(o));
         n->setHidden(!hnVisible(o));
         n->onClicked = [o]{ ClickWithToken(o); };
-        o->userData = static_cast<MenuItem*>(n);
+        o->userData = static_cast<MMenuItem*>(n);
         applyIconPixels(o);
         break;
     }
     case HNObject::Toggle:
     {
         auto *t { static_cast<HNToggle*>(o) };
-        auto *n { new Toggle(hnTitle(o)) };
+        auto *n { new MenuRow(hnTitle(o)) };
         n->setShortcut(hnShortcut(o));
-        n->setStyle(t->style());
-        n->setState(t->state());
+        n->setToggle(t->style(), t->state());
         n->setEnabled(hnEnabled(o));
         n->setHidden(!hnVisible(o));
         n->onClicked = [o]{ ClickWithToken(o); };
-        o->userData = static_cast<MenuItem*>(n);
+        o->userData = static_cast<MMenuItem*>(n);
         break;
     }
     case HNObject::Divider:
     {
-        auto *n { new Divider(hnTitle(o)) };
+        auto *n { new MMenuDivider() };
+        n->setTitle(hnTitle(o));
         n->setHidden(!hnVisible(o));
-        o->userData = static_cast<MenuItem*>(n);
+        o->userData = static_cast<MMenuItem*>(n);
         break;
     }
     }

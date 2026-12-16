@@ -55,23 +55,7 @@ void Assets::init() noexcept
     if (!logo)
         Log(CZError, CZLN, "Failed to load the logo from {} (is Firmament installed?)", CZ_FIRMAMENT_ASSETS_DIR);
 
-    // A 5x3 nine-slice-ish patch with a 1px horizontal line, used by menu dividers.
-    auto surface { RSurface::Make(SkISize(5, 3), 1, true) };
-    assert(surface);
-    auto pass { surface->beginPass(RPassCap::RPassCap_SkCanvas) };
-    assert(pass);
-    auto *c { pass->getCanvas() };
-    c->clear(SK_ColorTRANSPARENT);
-    SkPaint p;
-    p.setColor(SK_ColorBLACK);
-    p.setAntiAlias(true);
-    p.setStroke(true);
-    p.setStrokeWidth(1);
-    c->drawLine(SkPoint(0, 1), SkPoint(5, 1), p);
-    pass.reset();
-    divider3Patch = surface->image();
-
-    // Toggle marks (see Toggle): an outlined rounded box (or circle, radio), with a check mark
+    // Toggle marks (see MenuRow::setToggle()): an outlined rounded box (or circle, radio), with a check mark
     // (dot) when on and a dash when mixed. Drawn black, recolored like the text. 48 px for 16 pt.
     enum class Mark { None, Check, Dash, Dot };
 
@@ -137,10 +121,6 @@ void Assets::init() noexcept
     radioOff = drawMark(true, Mark::None);
     radio = drawMark(true, Mark::Dot);
     radioMixed = drawMark(true, Mark::Dash);
-
-    caret = loadIcon("arrow-right", 48);
-    if (caret) Log(CZInfo, "Found arrow-right icon for submenu");
-    else       Log(CZError, "Failed to find arrow-right icon for submenu");
 }
 
 std::shared_ptr<RImage> Assets::imageFromPixels(const HNIconPixels &pixels) noexcept

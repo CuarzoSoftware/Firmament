@@ -1,7 +1,6 @@
 #include <Menus/SystemMenu.h>
+#include <Nodes/MenuRow.h>
 #include <Models/MenuModel.h>
-#include <Nodes/MenuItem.h>
-#include <Nodes/Action.h>
 #include <Core/Firmament.h>
 #include <Core/Controls.h>
 #include <Core/Log.h>

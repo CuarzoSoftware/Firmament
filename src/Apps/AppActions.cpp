@@ -1,11 +1,10 @@
 #include <Apps/AppActions.h>
+#include <Nodes/MenuRow.h>
+#include <CZ/Marco/Nodes/MMenuView.h>
 #include <Core/Firmament.h>
 #include <Core/Log.h>
 #include <Menus/NativeMenus.h>
 #include <Models/MenuModel.h>
-#include <Nodes/Action.h>
-#include <Nodes/Divider.h>
-#include <Nodes/MenuItemsContainer.h>
 #include <CZ/Core/CZBus.h>
 #include <systemd/sd-bus.h>
 #include <algorithm>
@@ -102,7 +101,7 @@ struct AppActions::Menus final : public MenuBuilder
     }
 
     TopbarModel topbar {};
-    std::unordered_map<std::string, Action*> gtkItems;
+    std::unordered_map<std::string, MenuRow*> gtkItems;
     bool empty { true };
 };
 

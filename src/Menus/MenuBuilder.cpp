@@ -1,10 +1,10 @@
 #include <Menus/MenuBuilder.h>
 #include <Models/MenuModel.h>
-#include <Nodes/MenuItemsContainer.h>
-#include <Nodes/Action.h>
-#include <Nodes/Divider.h>
-#include <Nodes/Toggle.h>
-#include <Nodes/SubMenu.h>
+#include <Nodes/MenuRow.h>
+#include <CZ/Marco/Nodes/MMenuView.h>
+#include <CZ/Marco/Nodes/MMenuDivider.h>
+
+using CZ::HNBarAPI::HNToggle;
 
 MenuBuilder::~MenuBuilder() noexcept {}
 
@@ -17,30 +17,29 @@ MenuModel *MenuBuilder::newMenu(const std::string &title) noexcept
     return raw;
 }
 
-Action *MenuBuilder::addAction(MenuModel *menu, const std::string &text,
-                               const std::string &shortcut, const std::string &icon) noexcept
+MenuRow *MenuBuilder::addAction(MenuModel *menu, const std::string &text,
+                                const std::string &shortcut, const std::string &icon) noexcept
 {
-    auto node { std::make_unique<Action>(text, menu->content()) };
+    auto node { std::make_unique<MenuRow>(text, menu->content()) };
     if (!shortcut.empty()) node->setShortcut(shortcut);
     if (!icon.empty())     node->setIconName(icon);
-    Action *raw { node.get() };
+    MenuRow *raw { node.get() };
     m_items.push_back(std::move(node));
     return raw;
 }
 
-Divider *MenuBuilder::addDivider(MenuModel *menu, const std::string &title) noexcept
+void MenuBuilder::addDivider(MenuModel *menu, const std::string &title) noexcept
 {
-    auto node { std::make_unique<Divider>(title, menu->content()) };
-    Divider *raw { node.get() };
+    auto node { std::make_unique<MMenuDivider>(menu->content()) };
+    node->setTitle(title);
     m_items.push_back(std::move(node));
-    return raw;
 }
 
-Toggle *MenuBuilder::addToggle(MenuModel *menu, const std::string &text, bool checked) noexcept
+MenuRow *MenuBuilder::addToggle(MenuModel *menu, const std::string &text, bool checked) noexcept
 {
-    auto node { std::make_unique<Toggle>(text, menu->content()) };
-    node->setChecked(checked);
-    Toggle *raw { node.get() };
+    auto node { std::make_unique<MenuRow>(text, menu->content()) };
+    node->setToggle(HNToggle::Style::Check, checked ? HNToggle::State::On : HNToggle::State::Off);
+    MenuRow *raw { node.get() };
     m_items.push_back(std::move(node));
     return raw;
 }
@@ -50,6 +49,6 @@ MenuModel *MenuBuilder::addSubMenu(MenuModel *parent, const std::string &title,
 {
     MenuModel *child { newMenu(title) };
     child->setIconName(icon);
-    child->subMenuItem()->setParent(parent->content()); // adds the SubMenu row into the parent
+    child->subMenuItem()->setParent(parent->content()); // adds its row into the parent
     return child;
 }

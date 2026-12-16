@@ -1,7 +1,7 @@
 #include <Models/MenuModel.h>
-#include <Nodes/MenuItemsContainer.h>
+#include <Nodes/MenuRow.h>
+#include <CZ/Marco/Nodes/MMenuView.h>
 #include <Nodes/TopbarItem.h>
-#include <Nodes/SubMenu.h>
 #include <Heaven/Bar/HNMenu.h>
 
 std::unordered_set<MenuModel*> MenuModel::s_all;
@@ -36,10 +36,10 @@ MenuModel::~MenuModel()
             m_content->children().back()->setParent(nullptr);
 }
 
-MenuItemsContainer *MenuModel::content() noexcept
+MMenuView *MenuModel::content() noexcept
 {
     if (!m_content)
-        m_content = std::make_unique<MenuItemsContainer>();
+        m_content = MakeMenuRows();
     return m_content.get();
 }
 
@@ -74,17 +74,17 @@ void MenuModel::detachTopbarItems() noexcept
         item->setParent(nullptr);
 }
 
-SubMenu *MenuModel::subMenuItem() noexcept
+MenuRow *MenuModel::subMenuItem() noexcept
 {
     if (!m_subMenuItem)
     {
-        m_subMenuItem = std::make_unique<SubMenu>(m_title);
+        m_subMenuItem = std::make_unique<MenuRow>(m_title);
         m_subMenuItem->setIconName(m_iconName);
         if (!m_iconPixels.empty())
             m_subMenuItem->setIconPixels(m_iconPixels, m_iconPixelsFlat);
         m_subMenuItem->setEnabled(m_enabled);
         m_subMenuItem->setHidden(!m_visible);
-        m_subMenuItem->submenu = this;
+        m_subMenuItem->setModel(this);
     }
     return m_subMenuItem.get();
 }
