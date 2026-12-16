@@ -61,13 +61,16 @@ void MenuSurface::host(MenuModel *menu) noexcept
 {
     MenuItemsContainer *c { menu ? menu->content() : nullptr };
 
-    if (m_hostedContent.get() == c)
+    // Not if another surface took it since (they're pooled: any menu may open in any of them)
+    const bool hosting { m_hostedContent && m_hostedContent->parent() == slot() };
+
+    if (m_hostedContent.get() == c && (!c || hosting))
         return;
 
     // Drop the previous menu's selection outline before swapping its content out.
     setActiveMenuItem(nullptr);
 
-    if (m_hostedContent)
+    if (hosting)
         m_hostedContent->setParent(nullptr);
 
     m_hostedContent.reset(c);

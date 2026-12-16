@@ -39,7 +39,7 @@ public:
     MenuSurface() noexcept;
 
     /// Reparents @p menu's content into this surface (detaching whatever it showed before). No-op if
-    /// it already hosts that menu. Passing nullptr just clears the current content.
+    /// it still hosts that menu. Passing nullptr just clears the current content.
     void host(MenuModel *menu) noexcept;
     MenuItemsContainer *hostedContent() const noexcept { return m_hostedContent.get(); }
 
