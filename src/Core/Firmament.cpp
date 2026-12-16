@@ -1169,11 +1169,9 @@ void Firmament::updateActiveClient() noexcept
         // A Heaven client: use its name and its published menu bar.
         appName = client->name();
         source = TopbarModel::From(client->activeTopbar());
+        // Without menus: the window ones (it's still asked for About, Settings and Quit)
         if (!source)
-        {
-            nativeClient = true;
             source = &nativeMenus->topbar;
-        }
     }
     else if (unregistered)
     {
