@@ -778,10 +778,10 @@ void Firmament::moveActiveTopbarItem(int direction, const CZInputEvent *grab) no
     };
 
     add(&tb->logo);
+    add(&tb->appTitle);
 
     for (AKNode *child : tb->menusArea.children())
         add(dynamic_cast<TopbarItem*>(child));
-
 
     const auto it { std::find(items.begin(), items.end(), activeTopbarItem.get()) };
 

@@ -45,7 +45,7 @@ public:
 
     MVibrancyView vibrancy { this };
     TopbarItem logo { &vibrancy };     ///< Opens the system menu.
-    TopbarItem appTitle { &vibrancy };  ///< Active application name (bold, non-interactive).
+    TopbarItem appTitle { &vibrancy };  ///< Active application name (bold), opens its menu (see AppMenu).
     AKContainer menusArea { YGFlexDirectionRow, false, &vibrancy };
     AKRoundSolidColor outline { 0, CZBorderRadius::Make(4), &vibrancy }; ///< AKTheme::ControlHoverFill
     AKContainer spacer { YGFlexDirectionRow, false, &vibrancy };

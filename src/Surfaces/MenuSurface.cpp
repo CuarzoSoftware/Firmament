@@ -27,6 +27,10 @@ MenuSurface::MenuSurface() noexcept
         if (mapped())
         {
             m_shownHNMenu = m_hostedHNMenu;
+
+            // Opened with an item selected (the keyboard): its submenu waited for it (see openSubMenu())
+            if (MMenuItem *item { content().activeItem() })
+                activeItemChanged(item);
             return;
         }
 
@@ -93,7 +97,9 @@ void MenuSurface::leaveSubmenu() noexcept
 
 void MenuSurface::moveOut(int direction, const CZKeyboardKeyEvent &event) noexcept
 {
-    GetFirm()->moveActiveTopbarItem(direction, &event);
+    // One menu per press: held a bit long (e.g. closing a submenu), it'd skip some
+    if (!event.isRepeat)
+        GetFirm()->moveActiveTopbarItem(direction, &event);
 }
 
 void MenuSurface::dismiss() noexcept
@@ -105,7 +111,8 @@ void MenuSurface::openSubMenu(MenuRow *item, bool selectFirst) noexcept
 {
     MenuModel *model { item->model() };
 
-    if (!model)
+    // Not shown yet: once it is
+    if (!model || !mapped())
         return;
 
     // Already showing this submenu.
@@ -118,7 +125,10 @@ void MenuSurface::openSubMenu(MenuRow *item, bool selectFirst) noexcept
 
     // Already waiting for its app
     if (m_pendingSubMenu.get() == item)
+    {
+        m_pendingSelectFirst |= selectFirst;
         return;
+    }
 
     const UInt64 request { ++m_subMenuRequest };
     m_pendingSubMenu.reset();
@@ -128,8 +138,9 @@ void MenuSurface::openSubMenu(MenuRow *item, bool selectFirst) noexcept
     if (auto *hn { model->hnMenu() })
     {
         m_pendingSubMenu.reset(item);
+        m_pendingSelectFirst = selectFirst;
 
-        hn->aboutToShow([request, selectFirst, weakSelf = CZWeak<MenuSurface>(this), weakItem = CZWeak<MenuRow>(item), weakMenu = CZWeak<HNMenu>(hn)]{
+        hn->aboutToShow([request, weakSelf = CZWeak<MenuSurface>(this), weakItem = CZWeak<MenuRow>(item), weakMenu = CZWeak<HNMenu>(hn)]{
             if (!weakSelf || request != weakSelf->m_subMenuRequest || !weakItem ||
                 weakSelf->content().activeItem() != weakItem.get() || !weakSelf->mapped())
             {
@@ -140,7 +151,7 @@ void MenuSurface::openSubMenu(MenuRow *item, bool selectFirst) noexcept
             }
 
             weakSelf->m_pendingSubMenu.reset();
-            weakSelf->showSubMenu(weakItem.get(), selectFirst);
+            weakSelf->showSubMenu(weakItem.get(), weakSelf->m_pendingSelectFirst);
         });
         return;
     }

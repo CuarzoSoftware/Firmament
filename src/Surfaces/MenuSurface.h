@@ -73,6 +73,7 @@ private:
     // Submenu waiting for its app (see openSubMenu()), and a counter that invalidates late answers.
     CZWeak<MenuRow> m_pendingSubMenu;
     UInt64 m_subMenuRequest { 0 };
+    bool m_pendingSelectFirst { false }; ///< Select the pending submenu's first item once open
 
     // The two pooled submenu surfaces (lazy), and which is the open one / the one being replaced.
     std::unique_ptr<MenuSurface> m_subA, m_subB;
