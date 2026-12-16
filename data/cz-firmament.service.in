@@ -1,0 +1,22 @@
+[Unit]
+Description=Cuarzo top bar (menus, status and control panel)
+Documentation=https://github.com/CuarzoSoftware/Firmament
+# Started by Crystals once it's up, stopped with the session (see cuarzo-session)
+PartOf=cuarzo-session.target
+After=graphical-session.target
+# Crashing over and over: given up
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+Type=exec
+ExecStart=@BINDIR@/cz-firmament
+# The session's environment (Crystals writes it). Without a session there's none: not started
+EnvironmentFile=%t/cuarzo-session.env
+# Also if it was closed: the desktop is never left without it
+Restart=always
+RestartSec=200ms
+# What it launched (apps, the lock screen) keeps running
+KillMode=process
+TimeoutStopSec=5
+Slice=session.slice

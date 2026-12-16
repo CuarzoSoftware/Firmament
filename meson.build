@@ -58,3 +58,13 @@ executable(
         cz_heaven_client_dep
     ],
     install : false) # A test, not for users
+
+# The systemd user service (see data/cz-firmament.service.in)
+service_conf = configuration_data()
+service_conf.set('BINDIR', get_option('prefix') / get_option('bindir'))
+
+configure_file(
+    input : 'data/cz-firmament.service.in',
+    output : 'cz-firmament.service',
+    configuration : service_conf,
+    install_dir : get_option('prefix') / 'lib' / 'systemd' / 'user')
