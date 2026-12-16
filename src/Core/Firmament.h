@@ -115,12 +115,6 @@ public:
     /// Radios, lights, appearance and session actions (the control panel's controls).
     std::unique_ptr<Controls> controls;
 
-    /**
-     * @brief The top bar clock's text, in the user's locale (LC_TIME), e.g. "Mar 10 nov. 11:52" in
-     *        Spanish or "Tue Nov 10 11:52" in English.
-     */
-    std::string clockText() const noexcept;
-
     /// Refreshes the clock on every top bar.
     void updateClock() noexcept;
 

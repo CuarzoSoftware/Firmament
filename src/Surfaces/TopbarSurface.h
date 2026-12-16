@@ -54,7 +54,7 @@ public:
     StatusIcon network { &indicators }; ///< Wi-Fi signal / wired / offline (see SVStatus)
     StatusIcon volume { &indicators };  ///< Output volume
     StatusIcon battery { &indicators }; ///< Battery level and charging state
-    AKText clock { "", &vibrancy };    ///< Date and time (see Firmament::clockText())
+    AKText clock { "", &vibrancy };    ///< Date and time (see CZDate::ClockText())
     TopbarItem notificationsItem { &vibrancy }; ///< Toggles the notification center (Gazette), right corner
 
     void pointerButtonEvent(const CZPointerButtonEvent &e) override;

@@ -3,14 +3,9 @@
 
 #include <Core/Types.h>
 #include <Ream/RImage.h>
-#include <AssetBroker/ABIconKey.h>
 #include <AK/Nodes/AKImageFrame.h>
 #include <Heaven/HNIconPixels.h>
-#include <filesystem>
-#include <map>
-#include <tuple>
 #include <string>
-#include <unordered_map>
 
 namespace CZ { class ABCore; }
 using namespace CZ;
@@ -39,17 +34,8 @@ public:
     std::shared_ptr<RImage> loadIcon(const std::string &icon, Int32 size) noexcept;
 
     /**
-     * @brief @p image (loaded by this class) again, at @p pixels (its larger side) for a screen with
-     *        scale @p scale.
-     *
-     * Rendered again from the same file at that size (through the AssetBroker: shared with other
-     * apps if the service is running). Returns @p image itself if it's not known.
-     */
-    std::shared_ptr<RImage> sized(const std::shared_ptr<RImage> &image, Int32 pixels, Int32 scale) noexcept;
-
-    /**
      * @brief Shows @p image in @p frame at the size it's drawn at on each screen (scale specific,
-     *        see AKImageFrame::setImageProvider()): never a 2x image scaled down on a 1x screen.
+     *        see ABCore::SizedProvider()): never a 2x image scaled down on a 1x screen.
      */
     void show(AKImageFrame &frame, std::shared_ptr<RImage> image) noexcept;
 
@@ -58,9 +44,6 @@ public:
      *        the pixels can't be uploaded.
      */
     std::shared_ptr<RImage> imageFromPixels(const HNIconPixels &pixels) noexcept;
-
-    /// The provider show() uses for @p image (nullptr for nullptr).
-    AKImageFrame::ImageProvider provider(std::shared_ptr<RImage> image) noexcept;
 
     std::shared_ptr<RImage> logo;          ///< System (Cuarzo) logo shown at the far left.
     std::shared_ptr<RImage> checkOff;      ///< Empty rounded box: unchecked toggles.
@@ -71,18 +54,7 @@ public:
     std::shared_ptr<RImage> radioMixed;    ///< The circle with a dash: radio toggles in the mixed state.
 
 private:
-    // Where each loaded image comes from (to load it at other sizes)
-    struct Source
-    {
-        std::weak_ptr<RImage> image;
-        ABIconKey key;              ///< Themed icon
-        std::filesystem::path path; ///< Otherwise, the file
-    };
-
-    void remember(const std::shared_ptr<RImage> &image, Source source) noexcept;
-
     std::shared_ptr<ABCore> m_ab;
-    std::unordered_map<const RImage*, Source> m_sources;
 };
 
 #endif // ASSETS_H

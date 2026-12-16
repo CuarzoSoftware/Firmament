@@ -2,6 +2,9 @@
 #include <Core/Firmament.h>
 #include <Core/Log.h>
 #include <AssetBroker/ABCore.h>
+#include <AssetBroker/ABIconKey.h>
+#include <filesystem>
+#include <vector>
 #include <Ream/RSurface.h>
 #include <Ream/RPass.h>
 #include <Ream/RCore.h>
@@ -22,12 +25,7 @@ std::shared_ptr<RImage> Assets::loadIcon(const std::string &icon, Int32 size) no
     key.size = size;
     key.themes = { DEFAULT_ICON_THEME, FALLBACK_ICON_THEME, "" };
 
-    auto img { m_ab->icon(key, { size, size }) };
-
-    if (img)
-        remember(img, { img, key, {} });
-
-    return img;
+    return m_ab->icon(key, { size, size });
 }
 
 void Assets::init() noexcept
@@ -43,11 +41,7 @@ void Assets::init() noexcept
         Log(CZInfo, CZLN, "Icons from {}", m_ab->remote() ? "the asset broker service" : "this process");
 
         // Installed with Firmament (see meson.build).
-        const auto logoPath { std::filesystem::path(CZ_FIRMAMENT_ASSETS_DIR) / "Cuarzo.png" };
-        logo = m_ab->image(logoPath);
-
-        if (logo)
-            remember(logo, { logo, {}, logoPath });
+        logo = m_ab->image(std::filesystem::path(CZ_FIRMAMENT_ASSETS_DIR) / "Cuarzo.png");
     }
     else
         Log(CZError, CZLN, "Failed to create the ABCore: icons won't load");
@@ -168,47 +162,10 @@ std::shared_ptr<RImage> Assets::imageFromPixels(const HNIconPixels &pixels) noex
     return RImage::MakeFromPixels(info, *format);
 }
 
-/* ---------------------------------- Scale specific images ---------------------------------- */
-
-void Assets::remember(const std::shared_ptr<RImage> &image, Source source) noexcept
-{
-    std::erase_if(m_sources, [](const auto &pair){ return pair.second.image.expired(); });
-    m_sources[image.get()] = std::move(source);
-}
-
-std::shared_ptr<RImage> Assets::sized(const std::shared_ptr<RImage> &image, Int32 pixels, Int32 scale) noexcept
-{
-    CZ_UNUSED(scale) // pixels are already physical: the same artwork for every scale
-
-    if (!image || !m_ab)
-        return image;
-
-    auto src { m_sources.find(image.get()) };
-
-    if (src == m_sources.end() || src->second.image.expired())
-        return image;
-
-    // Its larger side at that size, keeping the proportions. The same lookup (so an SVG is rendered
-    // again from the same file: other sizes of a theme may be different artwork, e.g. padded for
-    // panels). Shared and cached by the ABCore (and the service).
-    const SkISize box { std::max(1, pixels), std::max(1, pixels) };
-    const Source &source { src->second };
-    auto img { source.path.empty() ? m_ab->icon(source.key, box) : m_ab->image(source.path, box) };
-    return img ? img : image;
-}
-
-AKImageFrame::ImageProvider Assets::provider(std::shared_ptr<RImage> image) noexcept
-{
-    if (!image)
-        return nullptr;
-
-    return [this, image](Int32 pixels, Int32 scale){ return sized(image, pixels, scale); };
-}
-
 void Assets::show(AKImageFrame &frame, std::shared_ptr<RImage> image) noexcept
 {
     if (image)
-        frame.setImageProvider(provider(image));
+        frame.setImageProvider(ABCore::SizedProvider(image));
     else
         frame.setImage(nullptr);
 }

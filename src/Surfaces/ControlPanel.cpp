@@ -1,4 +1,5 @@
 #include <Surfaces/ControlPanel.h>
+#include <AssetBroker/ABCore.h>
 #include <Surfaces/TopbarSurface.h>
 #include <Core/Firmament.h>
 #include <Core/Assets.h>
@@ -316,7 +317,7 @@ ControlPanel::ControlPanel() noexcept
 
     m_outputButton.onClicked = [this]{ openAudioMenu(false); };
     m_inputButton.onClicked = [this]{ openAudioMenu(true); };
-    m_micVolume.setIconProvider(GetFirm()->assets.provider(LoadIcon("microphone-sensitivity-high-symbolic")));
+    m_micVolume.setIconProvider(ABCore::SizedProvider(LoadIcon("microphone-sensitivity-high-symbolic")));
     m_micVolume.onValueChanged.subscribe(this, [this](SkScalar value){
         if (m_audio)
             m_audio->setVolume(true, value);
@@ -380,8 +381,8 @@ ControlPanel::ControlPanel() noexcept
             m_audioMenu->setMapped(false);
     });
 
-    m_brightness.setIconProvider(GetFirm()->assets.provider(LoadIcon("display-brightness-symbolic")));
-    m_volume.setIconProvider(GetFirm()->assets.provider(LoadIcon("audio-volume-high-symbolic")));
+    m_brightness.setIconProvider(ABCore::SizedProvider(LoadIcon("display-brightness-symbolic")));
+    m_volume.setIconProvider(ABCore::SizedProvider(LoadIcon("audio-volume-high-symbolic")));
 
     m_volume.onValueChanged.subscribe(this, [](SkScalar value){ GetFirm()->status->setVolume(value); });
     m_brightness.onValueChanged.subscribe(this, [](SkScalar value){ GetFirm()->controls->setBrightness(value); });
@@ -446,7 +447,7 @@ void ControlPanel::updateStatus() noexcept
         m_volume.setValue(status.muted ? 0.f : status.volume);
 
         if (!status.volumeIcon.empty())
-            m_volume.setIconProvider(GetFirm()->assets.provider(LoadIcon(status.volumeIcon.c_str())));
+            m_volume.setIconProvider(ABCore::SizedProvider(LoadIcon(status.volumeIcon.c_str())));
     }
 
     // Controls.
@@ -526,7 +527,7 @@ void ControlPanel::updateAudio() noexcept
     {
         const float v { s.input.muted ? 0.f : s.input.volume };
         m_micVolume.setValue(v);
-        m_micVolume.setIconProvider(GetFirm()->assets.provider(LoadIcon(
+        m_micVolume.setIconProvider(ABCore::SizedProvider(LoadIcon(
             v <= 0.f ? "microphone-sensitivity-muted-symbolic" : v < 0.34f ? "microphone-sensitivity-low-symbolic" :
             v < 0.67f ? "microphone-sensitivity-medium-symbolic" : "microphone-sensitivity-high-symbolic")));
     }

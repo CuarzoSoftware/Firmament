@@ -1,4 +1,5 @@
 #include <Marco/MScreen.h>
+#include <Core/CZDate.h>
 #include <cmath>
 #include <Surfaces/TopbarSurface.h>
 #include <Nodes/TopbarItem.h>
@@ -73,7 +74,7 @@ TopbarSurface::TopbarSurface(MScreen &screen) noexcept : m_screen(screen)
         SkFontStyle::Weight::kMedium_Weight,
         SkFontStyle::Width::kNormal_Width,
         SkFontStyle::Slant::kUpright_Slant));
-    clock.setText(GetFirm()->clockText());
+    clock.setText(CZDate::ClockText());
 
     // Status indicators (network, volume, battery), right before the clock. Pressing them opens the
     // control panel (the icons take no input: the whole group does).

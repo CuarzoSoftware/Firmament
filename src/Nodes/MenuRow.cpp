@@ -1,4 +1,5 @@
 #include <Nodes/MenuRow.h>
+#include <AssetBroker/ABCore.h>
 #include <Core/Firmament.h>
 #include <CZ/Marco/Nodes/MMenuView.h>
 
@@ -47,7 +48,7 @@ void MenuRow::updateIcon() noexcept
         image = GetFirm()->assets.loadIcon(m_iconName, Int32(MENU_ICON_SIZE * 2 * TOPBAR_MAX_SCALE));
 
     // Themed icons are symbolic (tinted like the text); pixels keep their colors unless flat
-    setIconProvider(image ? GetFirm()->assets.provider(image) : nullptr, !m_pixels || m_pixelsFlat);
+    setIconProvider(ABCore::SizedProvider(image), !m_pixels || m_pixelsFlat);
 }
 
 void MenuRow::setToggle(HNToggle::Style style, HNToggle::State state) noexcept
@@ -58,7 +59,7 @@ void MenuRow::setToggle(HNToggle::Style style, HNToggle::State state) noexcept
     const auto &mark { state == HNToggle::State::Mixed ? (radio ? assets.radioMixed : assets.mixed) :
                        state == HNToggle::State::On    ? (radio ? assets.radio : assets.check) :
                                                          (radio ? assets.radioOff : assets.checkOff) };
-    setIconProvider(mark ? assets.provider(mark) : nullptr, true);
+    setIconProvider(ABCore::SizedProvider(mark), true);
 }
 
 void MenuRow::setModel(MenuModel *menu) noexcept

@@ -4,7 +4,6 @@
 #include <fstream>
 #include <cctype>
 #include <chrono>
-#include <locale.h>
 #include <ctime>
 
 #include <Models/TopbarModel.h>
@@ -26,6 +25,7 @@
 #include <Surfaces/ControlPanel.h>
 #include <Core/Controls.h>
 #include <Core/CZTime.h>
+#include <Core/CZDate.h>
 #include <XDG/XDGINI.h>
 #include <filesystem>
 #include <cmath>
@@ -389,53 +389,9 @@ void Firmament::stopRecording() noexcept
         }, nullptr, "");
 }
 
-std::string Firmament::clockText() const noexcept
-{
-    const time_t now { time(nullptr) };
-    tm local;
-    localtime_r(&now, &local);
-
-    // The user's LC_TIME (without changing the process locale).
-    static const locale_t loc { newlocale(LC_TIME_MASK, "", (locale_t)0) };
-    const auto format = [&local](const char *fmt) {
-        char buf[64];
-        const size_t n { loc ? strftime_l(buf, sizeof(buf), fmt, &local, loc) : strftime(buf, sizeof(buf), fmt, &local) };
-        return std::string(buf, n);
-    };
-
-    std::string weekday { format("%a") };
-    std::string month { format("%b") };
-    const std::string day { format("%-d") };
-    const std::string hour { format("%H:%M") };
-
-    // Weekday capitalized, like the macOS menu bar ("mar" → "Mar").
-    if (!weekday.empty() && (unsigned char)weekday[0] < 0x80)
-        weekday[0] = std::toupper((unsigned char)weekday[0]);
-
-    std::string lang;
-
-    for (const char *var : { "LC_ALL", "LC_TIME", "LANG" })
-        if (const char *v { getenv(var) }; v && v[0])
-        {
-            lang = v;
-            break;
-        }
-
-    // Spanish: day before month and the abbreviation's period ("Mar 10 nov. 11:52").
-    if (lang.starts_with("es"))
-    {
-        if (!month.empty() && month.back() != '.' && month != format("%B"))
-            month += '.';
-
-        return weekday + " " + day + " " + month + " " + hour;
-    }
-
-    return weekday + " " + month + " " + day + " " + hour;
-}
-
 void Firmament::updateClock() noexcept
 {
-    const std::string text { clockText() };
+    const std::string text { CZDate::ClockText() };
 
     for (MScreen *s : marco->screens())
         if (auto *tb { static_cast<TopbarSurface*>(s->userData) })
