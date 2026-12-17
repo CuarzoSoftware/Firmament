@@ -6,6 +6,75 @@
 #include <Surfaces/TopbarSurface.h>
 #include <Core/Firmament.h>
 #include <AK/AKLog.h>
+#include <AK/AKTheme.h>
+#include <AK/Events/AKBakeEvent.h>
+#include <AK/Nodes/AKSubScene.h>
+#include <Ream/RPass.h>
+#include <Ream/RSurface.h>
+#include <CZ/skia/core/SkCanvas.h>
+#include <cmath>
+
+// A bit darker than AKTheme::SystemRed
+static constexpr CZAdaptiveColor BadgeColor { 0xFFE0262B, 0xFFE0333A };
+
+/// The icon (its child) with a red dot over its top right corner. The icon is cut around the dot:
+/// what's behind it, the bar, shows through the gap.
+class BadgedIcon final : public AKSubScene
+{
+public:
+    using AKSubScene::AKSubScene;
+
+    void setBadge(bool shown) noexcept
+    {
+        if (m_shown == shown)
+            return;
+
+        m_shown = shown;
+        addDamage(AK_IRECT_INF); // Also the icon again, under the dot
+        repaint(); // addDamage() doesn't ask for a frame
+    }
+
+    void setUIScale(float scale) noexcept
+    {
+        m_uiScale = scale;
+        addDamage(AK_IRECT_INF);
+        repaint();
+    }
+
+protected:
+    void bakeEvent(const AKBakeEvent &e) override
+    {
+        bakeChildren(e);
+
+        if (!m_shown || e.damage.isEmpty())
+            return;
+
+        // bakeChildren() leaves it in world coordinates
+        auto geometry { e.surface->geometry() };
+        geometry.viewport.offsetTo(0, 0);
+        e.surface->setGeometry(geometry);
+
+        // On a bell's shoulder (the icon is a square as tall as the node, centered)
+        const SkScalar w { SkIntToScalar(worldRect().width()) }, h { SkIntToScalar(worldRect().height()) };
+        const SkPoint center { w * 0.5f + h * 0.3f, h * 0.22f };
+        const SkScalar radius { TOPBAR_BADGE_SIZE * 0.5f * m_uiScale };
+
+        auto pass { e.surface->beginPass(RPassCap_SkCanvas) };
+        SkCanvas &c { *pass->getCanvas() };
+        SkPaint paint;
+        paint.setAntiAlias(true);
+        paint.setBlendMode(SkBlendMode::kClear);
+        c.drawCircle(center, radius + TOPBAR_BADGE_GAP * m_uiScale, paint);
+        paint.setBlendMode(SkBlendMode::kSrcOver);
+        paint.setColor(BadgeColor.resolve(colorScheme()));
+        c.drawCircle(center, radius, paint);
+        e.damage.setRect(SkIRect::MakeSize(worldRect().size()));
+    }
+
+private:
+    bool m_shown { false };
+    float m_uiScale { 1.f };
+};
 
 TopbarItem::TopbarItem(AKNode *parent) noexcept : AKContainer(YGFlexDirectionRow, false, parent)
 {
@@ -15,6 +84,8 @@ TopbarItem::TopbarItem(AKNode *parent) noexcept : AKContainer(YGFlexDirectionRow
     layout().setAlignItems(YGAlignCenter);
     applyUIScale();
 }
+
+TopbarItem::~TopbarItem() noexcept = default;
 
 void TopbarItem::setUIScale(float scale) noexcept
 {
@@ -38,6 +109,9 @@ void TopbarItem::applyUIScale() noexcept
         icon->layout().setHeight(TOPBAR_ICON_SIZE * s);
         icon->layout().setWidth((TOPBAR_ICON_SIZE + 3) * s);
     }
+
+    if (m_badged)
+        m_badged->setUIScale(s);
 }
 
 void TopbarItem::setText(const std::string &text) noexcept
@@ -62,11 +136,26 @@ void TopbarItem::setIcon(std::shared_ptr<RImage> img) noexcept
         icon.reset(new AKImageFrame(this));
         icon->setAlignment(CZ::CZAlignCenter);
         icon->setSizeMode(AKImageFrame::SizeMode::Contain);
-        icon->layout().setHeight(TOPBAR_ICON_SIZE * m_uiScale);
-        icon->layout().setWidth((TOPBAR_ICON_SIZE + 3) * m_uiScale);
+        applyUIScale();
     }
 
     GetFirm()->assets.show(*icon, img); // Sized for each screen's scale
+}
+
+void TopbarItem::setBadge(bool shown) noexcept
+{
+    if (!icon || (!m_badged && !shown))
+        return;
+
+    if (!m_badged)
+    {
+        m_badged = std::make_unique<BadgedIcon>();
+        m_badged->insertBefore(icon.get());
+        icon->setParent(m_badged.get());
+        applyUIScale();
+    }
+
+    m_badged->setBadge(shown);
 }
 
 void TopbarItem::pointerEnterEvent(const CZPointerEnterEvent &e)

@@ -9,6 +9,8 @@
 constexpr float TOPBAR_HEIGHT { 24.f };
 constexpr int TOPBAR_WINDOW_GAP { 1 }; // Reserved below the bar (exclusive zone), not drawn: a gap above windows
 constexpr float TOPBAR_ICON_SIZE { 14.f };
+constexpr float TOPBAR_BADGE_SIZE { 6.f };   // The red dot over an icon (see TopbarItem::setBadge())
+constexpr float TOPBAR_BADGE_GAP { 1.5f };  // Cut out of the icon around it
 constexpr float TOPBAR_FONT_SIZE { 12.f };
 constexpr float TOPBAR_ITEM_PADDING { 10.f };
 constexpr float TOPBAR_OUTLINE_PADDING { (TOPBAR_ITEM_PADDING + 1) * 0.5f };

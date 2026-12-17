@@ -180,6 +180,9 @@ void TopbarSurface::updateNotifications() noexcept
         notificationsItem.setUIScale(m_uiScale > 0.f ? m_uiScale : GetFirm()->uiScale());
     }
 
+    // Some in the center never seen (until it's shown)
+    notificationsItem.setBadge(n.unseenCount() > 0);
+
     // Outlined while its center is open on this screen
     if (n.centerShown() && n.centerScreen() == m_screen.props().name && notificationsItem.visible())
         setActiveItem(&notificationsItem); // Again: its icon may have changed

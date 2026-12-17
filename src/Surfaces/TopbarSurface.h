@@ -36,8 +36,9 @@ public:
     /// Shows Firmament's current status (SVStatus) in the indicators.
     void updateStatus() noexcept;
 
-    /// Shows the notifications button if Gazette is running, its icon (Do Not Disturb) and whether
-    /// its center is shown (outlined, on this bar's screen).
+    /// Shows the notifications button if Gazette is running, its icon (Do Not Disturb), a red dot if
+    /// some notifications were never seen, and whether its center is shown (outlined, on this bar's
+    /// screen).
     void updateNotifications() noexcept;
 
     /// Shows the stop button while the screen is recorded (see Firmament::recording).

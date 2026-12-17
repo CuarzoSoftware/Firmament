@@ -7,13 +7,20 @@
 
 using namespace CZ;
 
+class BadgedIcon;
+
 class TopbarItem final : public AKContainer
 {
 public:
     TopbarItem(AKNode *parent = nullptr) noexcept;
+    ~TopbarItem() noexcept;
 
     void setText(const std::string &text) noexcept;
     void setIcon(std::shared_ptr<RImage> img) noexcept;
+
+    /// Shows a red dot at the icon's top right corner, with a gap cut out of the icon around it
+    /// (there's something new). Needs an icon.
+    void setBadge(bool shown) noexcept;
 
     /// Scales the padding, font and icon (see Firmament::uiScale()).
     void setUIScale(float scale) noexcept;
@@ -28,6 +35,7 @@ public:
 private:
     void applyUIScale() noexcept;
     float m_uiScale { 1.f };
+    std::unique_ptr<BadgedIcon> m_badged; // The icon's parent once setBadge() was used
 public:
 
     /// The menu this item opens when activated (a topbar menu, or the system menu for the logo).
