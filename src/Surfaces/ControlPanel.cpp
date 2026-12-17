@@ -23,7 +23,6 @@
 
 // Panel metrics (logical px). Width is the minimum: wider if the tiles' labels need it.
 static constexpr SkScalar Width { 320.f };
-static constexpr SkScalar Padding { 10.f };
 static constexpr SkScalar Gap { 10.f };
 static constexpr Int32 Margin { 6 };           // From the bar and the screen's right edge
 static constexpr Int32 CardRadius { 12 };
@@ -150,7 +149,7 @@ ControlPanel::ControlPanel() noexcept
     setBorderRadius(CZBorderRadius::Make(Radius));
 
     m_root.layout().setMinWidth(Width); // Wider if a tile's label needs it (see below)
-    m_root.layout().setPadding(YGEdgeAll, Padding);
+    m_root.layout().setPadding(YGEdgeAll, MMenu::Padding); // The menus' (the panel is one)
     m_root.layout().setGap(YGGutterRow, Gap);
 
     // Header.
