@@ -7,10 +7,12 @@
 #include <XDG/XDGKit.h>
 #include <Marco/MApp.h>
 #include <Heaven/Bar/HNBar.h>
+#include <Heaven/Bar/HNClient.h>
 #include <Core/CZTimer.h>
 #include <functional>
 #include <vector>
 #include <memory>
+#include <unordered_map>
 
 struct sd_bus_slot;
 namespace CZ { class CZBus; }
@@ -166,6 +168,26 @@ private:
     void renderAllTopbars() noexcept;
     void reRenderIfActive(HNObject *container) noexcept;
     void updateActiveClient() noexcept;
+
+    /**
+     * A stand-in for the menu bar of an app that just disconnected (e.g. it quit with its last
+     * window): only the titles of its top-level menus, which open nothing. It's shown until the
+     * compositor names the next active app, at most GHOST_TOPBAR_MS, so the bar doesn't flash the
+     * native or Desk menus in between (see updateActiveClient()).
+     */
+    void startGhost() noexcept;
+    void endGhost() noexcept;
+    bool m_ghost { false };
+    std::vector<std::string> m_ghostTitles;
+    std::unordered_map<TopbarSurface*, std::vector<std::unique_ptr<TopbarItem>>> m_ghostItems;
+    std::unique_ptr<CZTimer> m_ghostTimer;
+
+    /// The Heaven client whose menu bar is shown, and the compositor's identity of the active app
+    /// (pid, app id, name) at that time: if the client goes away while that identity stays, it's a
+    /// disconnection, not a switch made by the compositor.
+    CZWeak<HNClient> m_shownClient;
+    UInt32 m_shownPid { 0 };
+    std::string m_shownAppId, m_shownAppName;
 
     void onObjectCreated(HNObject *o) noexcept;
     void onObjectDestroyed(HNObject *o) noexcept;

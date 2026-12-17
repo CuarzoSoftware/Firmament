@@ -19,6 +19,9 @@ constexpr float TOPBAR_OUTLINE_PADDING { (TOPBAR_ITEM_PADDING + 1) * 0.5f };
 // very wide screens). Every size above/below is multiplied by Firmament::uiScale().
 constexpr float TOPBAR_SCALES[] { 1.f, 1.1f, 1.2f, 1.3f, 1.4f, 1.5f, 1.75f, 2.f };
 constexpr float TOPBAR_MAX_SCALE { 2.f };
+/// The longest a disconnected app's menu titles stay in the bar, waiting for the next active app
+/// (see Firmament::startGhost())
+constexpr unsigned GHOST_TOPBAR_MS { 250 };
 constexpr float TOPBAR_DEFAULT_SCALE { 1.2f }; // Until one is chosen (see Firmament::setUIScale())
 constexpr float TOPBAR_SIDE_PADDING { 12.f };
 

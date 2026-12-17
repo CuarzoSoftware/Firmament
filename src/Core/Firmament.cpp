@@ -464,6 +464,7 @@ void Firmament::onScreenUnplugged(MScreen &screen) noexcept
 
     // Drop the per-screen topbar nodes every menu created for this bar.
     MenuModel::RemoveTopbarItems(topbar);
+    m_ghostItems.erase(topbar);
     delete topbar;
 }
 
@@ -499,6 +500,27 @@ void Firmament::renderTopbar(TopbarSurface *surface) noexcept
 
     while (!area.children().empty())
         area.children().back()->setParent(nullptr);
+
+    // A disconnected app's titles (see startGhost()): items that open nothing
+    if (m_ghost)
+    {
+        auto &items { m_ghostItems[surface] };
+
+        if (items.empty())
+            for (const std::string &title : m_ghostTitles)
+            {
+                items.emplace_back(std::make_unique<TopbarItem>());
+                items.back()->setText(title);
+            }
+
+        for (auto &item : items)
+        {
+            item->setParent(&area);
+            item->setUIScale(surface->uiScale());
+        }
+
+        return;
+    }
 
     for (MenuModel *m : effectiveMenus(m_activeSource))
     {
@@ -587,6 +609,11 @@ void Firmament::setActiveTopbarItem(TopbarItem *item, const CZInputEvent *grab, 
 {
     if (item && !item->menu)
         return; // non-opening item (e.g. the app title)
+
+    // The app menu of an app that just disconnected (see startGhost())
+    if (item && m_ghost && item->scene() && item->scene()->window() &&
+        item == &static_cast<TopbarSurface*>(item->scene()->window())->appTitle)
+        return;
 
     if (item && item->scene() && item->scene()->window())
     {
@@ -1027,6 +1054,43 @@ static std::string UnregisteredAppName(const HNBar &heaven) noexcept
     return {};
 }
 
+void Firmament::startGhost() noexcept
+{
+    m_ghostTitles.clear();
+
+    for (MenuModel *m : effectiveMenus(m_activeSource))
+        m_ghostTitles.push_back(m->title());
+
+    Log(CZDebug, "The active app disconnected: its {} menu titles stay for now", m_ghostTitles.size());
+    m_ghostItems.clear();
+    m_ghost = true;
+    m_shownClient.reset();
+    setActiveTopbarItem(nullptr); // Its menus are going away
+    setActiveSource(nullptr);     // Renders the titles
+
+    if (!m_ghostTimer)
+        m_ghostTimer = std::make_unique<CZTimer>([this](CZTimer*){ updateActiveClient(); });
+
+    m_ghostTimer->start(GHOST_TOPBAR_MS);
+}
+
+void Firmament::endGhost() noexcept
+{
+    Log(CZDebug, "The disconnected app's menu titles go ({})", m_ghostTimer && m_ghostTimer->running() ? "next app" : "timeout");
+    m_ghost = false;
+
+    if (m_ghostTimer)
+        m_ghostTimer->stop();
+
+    // The next source replaces them (see updateActiveClient())
+    for (auto &[surface, items] : m_ghostItems)
+        for (auto &item : items)
+            item->setParent(nullptr);
+
+    m_ghostItems.clear();
+    m_ghostTitles.clear();
+}
+
 void Firmament::updateActiveClient() noexcept
 {
     std::string appName;
@@ -1035,6 +1099,32 @@ void Firmament::updateActiveClient() noexcept
     std::string unregisteredAppId;
 
     auto *client { heaven->activeClient() };
+
+    // Showing a disconnected app's titles: until the compositor names another app (or the timeout)
+    if (m_ghost)
+    {
+        if (!client && heaven->activeClientPid() == m_shownPid && heaven->activeClientAppId() == m_shownAppId &&
+            heaven->activeClientAppName() == m_shownAppName && m_ghostTimer->running())
+            return;
+
+        endGhost();
+    }
+
+    // The app shown went away (e.g. it quit with its last window), the compositor hasn't named the
+    // next one yet: its titles stay meanwhile, instead of flashing the native or Desk menus
+    else if (!client && m_shownClient && m_activeSource && m_activeSource->hnTopbar() &&
+             heaven->activeClientPid() == m_shownPid && heaven->activeClientAppId() == m_shownAppId &&
+             heaven->activeClientAppName() == m_shownAppName)
+    {
+        startGhost();
+        return;
+    }
+
+    m_shownClient.reset(client);
+    m_shownPid = heaven->activeClientPid();
+    m_shownAppId = heaven->activeClientAppId();
+    m_shownAppName = heaven->activeClientAppName();
+
     const bool unregistered { !client && (heaven->activeClientPid() != 0 ||
                                           !heaven->activeClientAppId().empty() ||
                                           !heaven->activeClientAppName().empty()) };
