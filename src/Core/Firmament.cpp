@@ -824,7 +824,23 @@ void Firmament::onMenuUnmapped(MenuSurface *menu) noexcept
     // A topbar menu was dismissed (e.g. clicking away or pressing Escape) without another one
     // taking its place: drop the selection so the outline no longer sticks under its item.
     if (m_activeMenu.get() == menu)
+    {
+        m_closedTopbarItem = activeTopbarItem;
+        m_closedTopbarTime = std::chrono::steady_clock::now();
         hideTopbarOutline();
+    }
+}
+
+bool Firmament::topbarMenuOpenOrJustClosed(const TopbarItem *item) const noexcept
+{
+    if (!item)
+        return false;
+
+    if (activeTopbarItem.get() == item || m_pendingTopbarItem.get() == item)
+        return true;
+
+    using namespace std::chrono;
+    return m_closedTopbarItem.get() == item && steady_clock::now() - m_closedTopbarTime < milliseconds(400);
 }
 
 void Firmament::hideTopbarOutline() noexcept

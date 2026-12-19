@@ -173,15 +173,20 @@ void TopbarItem::pointerButtonEvent(const CZPointerButtonEvent &e)
     if (e.button != BTN_LEFT)
         return;
 
-    // Whether its menu is open is known on press only: the press outside the menu closes it right
-    // after (the compositor dismisses the popup), so on release it'd always open again
+    // Whether its menu is open is known on press only: the press outside the menu closes it (the
+    // compositor dismisses the popup, before or after the press gets here), so on release it'd
+    // always open again
     if (e.pressed)
     {
-        m_menuWasOpen = GetFirm()->activeTopbarItem.get() == this;
+        m_menuWasOpen = GetFirm()->topbarMenuOpenOrJustClosed(this);
+        m_pressSeen = true;
         return;
     }
 
+    // The press may not get here (taken by the menu's dismissal): asked now then
+    const bool wasOpen { m_pressSeen ? m_menuWasOpen : GetFirm()->topbarMenuOpenOrJustClosed(this) };
+    m_menuWasOpen = m_pressSeen = false;
+
     // Clicked again: closes it, like macOS
-    GetFirm()->setActiveTopbarItem(m_menuWasOpen ? nullptr : this);
-    m_menuWasOpen = false;
+    GetFirm()->setActiveTopbarItem(wasOpen ? nullptr : this);
 }

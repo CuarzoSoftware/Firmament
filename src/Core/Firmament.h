@@ -9,6 +9,7 @@
 #include <Heaven/Bar/HNBar.h>
 #include <Heaven/Bar/HNClient.h>
 #include <Core/CZTimer.h>
+#include <chrono>
 #include <functional>
 #include <vector>
 #include <memory>
@@ -81,6 +82,12 @@ public:
     /// The keyboard: opens the next (@p direction 1) or previous (-1) menu of the bar.
     void moveActiveTopbarItem(int direction, const CZInputEvent *grab) noexcept;
     CZWeak<TopbarItem> activeTopbarItem;
+
+    /**
+     * @brief Whether @p item's menu is open, or was closed just now (the compositor may dismiss it
+     *        on the press of a click on its item before the item sees the press).
+     */
+    bool topbarMenuOpenOrJustClosed(const TopbarItem *item) const noexcept;
 
     /// Size of the bar and its menus on every screen (1 = normal, ×1.2 by default, see TOPBAR_SCALES).
     float uiScale() const noexcept { return m_uiScale; }
@@ -200,6 +207,8 @@ private:
     // content is reparented into one of these when its topbar item is activated.
     std::unique_ptr<MenuSurface> m_menuA, m_menuB;
     CZWeak<MenuSurface> m_activeMenu, m_prevMenu;
+    CZWeak<TopbarItem> m_closedTopbarItem; // Whose menu was dismissed last, and when (see topbarMenuOpenOrJustClosed())
+    std::chrono::steady_clock::time_point m_closedTopbarTime;
 };
 
 #endif // FIRMAMENT_H
