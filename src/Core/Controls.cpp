@@ -13,6 +13,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <spawn.h>
+#include <sys/inotify.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 
@@ -147,17 +148,13 @@ Controls::Controls() noexcept
             ppdChanged, nullptr, this);
     }
 
-    // Night Shift: on again if it was when the session ended.
+    // Night Shift: on again if it was when the session ended, and as the schedule says (Settings)
     nightLightAvailable = InPath("gammastep");
 
     if (nightLightAvailable)
     {
-        std::ifstream f { NightLightFile() };
-        std::string saved;
-        f >> saved;
-
-        if (saved == "on")
-            setNightLight(true);
+        watchNightLightFiles();
+        nightLightFilesChanged();
     }
 
     refresh();
@@ -557,14 +554,43 @@ void Controls::setDarkMode(bool dark) noexcept
 
 /* ----------------------------------------- Night Shift ----------------------------------------- */
 
-static constexpr const char *NightLightTemperature { "4000" }; // K (6500 = neutral)
+static std::filesystem::path ScheduleFile() noexcept
+{
+    return NightLightFile().parent_path().parent_path() / "cz-settings" / "schedule.conf";
+}
+
+static bool SavedNightLight() noexcept
+{
+    std::ifstream f { NightLightFile() };
+    std::string saved;
+    f >> saved;
+    return saved == "on";
+}
+
+// K (6500 = neutral): Settings' [NightShift] Temperature, 4000 by default
+static int NightLightTemperature() noexcept
+{
+    std::ifstream f { ScheduleFile() };
+    bool group { false };
+
+    for (std::string line; std::getline(f, line); )
+    {
+        if (line.starts_with('['))
+            group = line.starts_with("[NightShift]");
+        else if (group && line.starts_with("Temperature="))
+            return std::clamp(atoi(line.c_str() + 12), 1000, 6500);
+    }
+
+    return 4000;
+}
 
 void Controls::setNightLight(bool on) noexcept
 {
     if (!nightLightAvailable)
         return;
 
-    // Remembered for the next session.
+    // Remembered for the next session (and seen by Settings' schedule task)
+    if (SavedNightLight() != on || !std::filesystem::exists(NightLightFile()))
     {
         std::error_code ec;
         std::filesystem::create_directories(NightLightFile().parent_path(), ec);
@@ -572,22 +598,42 @@ void Controls::setNightLight(bool on) noexcept
         f << (on ? "on" : "off") << '\n';
     }
 
+    applyNightLight(on);
+}
+
+void Controls::applyNightLight(bool on) noexcept
+{
     if (!on)
     {
         stopNightLight();
-        nightLightOn = false;
-        notify();
+
+        if (nightLightOn)
+        {
+            nightLightOn = false;
+            notify();
+        }
+
         return;
     }
 
-    if (m_nightLightPid > 0)
-        return;
+    // Running at another temperature: again at this one
+    if (m_nightLightPid > 0 && m_nightLightTemperature != NightLightTemperature())
+        stopNightLight();
+
+    if (m_nightLightPid <= 0)
+        startNightLight();
+}
+
+void Controls::startNightLight() noexcept
+{
+    m_nightLightTemperature = NightLightTemperature();
+    const std::string temperature { std::to_string(m_nightLightTemperature) };
 
     // One-shot manual mode: on Wayland it keeps running (the compositor resets the gamma when it
     // exits). -P: from the default gamma, -r: no transitions (it stops right away).
     char *argv[] {
         const_cast<char*>("gammastep"), const_cast<char*>("-m"), const_cast<char*>("wayland"),
-        const_cast<char*>("-P"), const_cast<char*>("-r"), const_cast<char*>("-O"), const_cast<char*>(NightLightTemperature), nullptr };
+        const_cast<char*>("-P"), const_cast<char*>("-r"), const_cast<char*>("-O"), const_cast<char*>(temperature.c_str()), nullptr };
 
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
@@ -616,6 +662,45 @@ void Controls::setNightLight(bool on) noexcept
         });
 
     notify();
+}
+
+void Controls::watchNightLightFiles() noexcept
+{
+    const int fd { inotify_init1(IN_NONBLOCK | IN_CLOEXEC) };
+
+    if (fd < 0)
+        return;
+
+    // Through their folders: the files may not exist yet, and are replaced when saved
+    for (const auto &dir : { NightLightFile().parent_path(), ScheduleFile().parent_path() })
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        inotify_add_watch(fd, dir.c_str(), IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE | IN_DELETE);
+    }
+
+    m_nightLightFiles = CZEventSource::Make(fd, EPOLLIN, CZOwn::Own, [this](int fd, UInt32, CZEventSource*) {
+        alignas(inotify_event) char buffer[4096];
+        bool changed { false };
+        ssize_t n;
+
+        while ((n = read(fd, buffer, sizeof(buffer))) > 0)
+            for (char *p { buffer }; p < buffer + n; p += sizeof(inotify_event) + reinterpret_cast<inotify_event*>(p)->len)
+            {
+                const auto *e { reinterpret_cast<inotify_event*>(p) };
+
+                if (e->len > 0 && (strcmp(e->name, "night-light") == 0 || strcmp(e->name, "schedule.conf") == 0))
+                    changed = true;
+            }
+
+        if (changed)
+            nightLightFilesChanged();
+    });
+}
+
+void Controls::nightLightFilesChanged() noexcept
+{
+    applyNightLight(SavedNightLight());
 }
 
 void Controls::nightLightExited() noexcept

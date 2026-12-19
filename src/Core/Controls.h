@@ -26,8 +26,10 @@ using namespace CZ;
  *   "power-saver" when off (balanced if the daemon has no power saver).
  * - Display brightness and keyboard light: sysfs backlight/LEDs, set through logind
  *   (Session.SetBrightness, no root needed).
- * - Night Shift: warmer colors, by running gammastep at a fixed temperature (wlr gamma control,
- *   reset as soon as it exits). Remembered across sessions.
+ * - Night Shift: warmer colors, by running gammastep (wlr gamma control, reset as soon as it
+ *   exits). Its state is a file (`$XDG_CONFIG_HOME/cz-firmament/night-light`, "on" or "off"),
+ *   remembered across sessions and also written by Settings' schedule task, so it's followed when
+ *   it changes; the temperature is Settings' (`cz-settings/schedule.conf`, [NightShift] Temperature).
  * - Dark mode: the desktop's color-scheme preference (GNOME's setting, read by the XDG portal, so
  *   Marco, GTK, Qt and Chromium apps follow it).
  * - Session: lock (cz-doorman-lock, swaylock, or logind), suspend, restart, log out and power off (logind), and the
@@ -89,11 +91,17 @@ private:
     void setLogindBrightness(const char *subsystem, const std::string &name, UInt32 value) noexcept;
     void logindCall(const char *method, bool session) noexcept;
     void notify() noexcept;
+    void applyNightLight(bool on) noexcept;
+    void startNightLight() noexcept;
     void stopNightLight() noexcept;
     void nightLightExited() noexcept;
+    void watchNightLightFiles() noexcept;
+    void nightLightFilesChanged() noexcept;
 
     pid_t m_nightLightPid { -1 };
     std::shared_ptr<CZEventSource> m_nightLightWatch; // pidfd: gammastep exited
+    std::shared_ptr<CZEventSource> m_nightLightFiles; // inotify: the state and the temperature
+    int m_nightLightTemperature { 0 };                // Of the gammastep running
 
     std::shared_ptr<CZBus> m_system;
     sd_bus_slot *m_nmMatch {}, *m_bluezMatch {}, *m_ppdMatch {}, *m_ppdLegacyMatch {};
