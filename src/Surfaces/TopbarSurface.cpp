@@ -21,13 +21,14 @@ TopbarSurface::TopbarSurface(MScreen &screen) noexcept : m_screen(screen)
     logo.setIcon(GetFirm()->assets.logo);
     logo.menu = GetFirm()->systemMenu->menu();
 
-    // The logo keeps its own colors in light mode, white in dark mode.
+    // The logo keeps its own colors in light mode, white and upside down in dark mode.
     if (logo.icon)
     {
         const auto tintLogo = [this]{
             const bool dark { logo.icon->colorScheme() == CZColorScheme::Dark };
             logo.icon->enableReplaceImageColor(dark);
             logo.icon->setColor(SK_ColorWHITE);
+            logo.icon->setTransform(dark ? CZTransform::Rotated180 : CZTransform::Normal);
         };
         tintLogo();
         logo.icon->onColorSchemeChanged.subscribe(this, [tintLogo](CZColorScheme){ tintLogo(); });
