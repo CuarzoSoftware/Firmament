@@ -35,6 +35,7 @@ public:
 private:
     void applyUIScale() noexcept;
     float m_uiScale { 1.f };
+    bool m_menuWasOpen { false }; // On press (see pointerButtonEvent())
     std::unique_ptr<BadgedIcon> m_badged; // The icon's parent once setBadge() was used
 public:
 

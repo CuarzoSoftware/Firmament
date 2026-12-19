@@ -170,6 +170,18 @@ void TopbarItem::pointerButtonEvent(const CZPointerButtonEvent &e)
 {
     AKContainer::pointerButtonEvent(e);
 
-    if (e.button == BTN_LEFT && !e.pressed)
-        GetFirm()->setActiveTopbarItem(this);
+    if (e.button != BTN_LEFT)
+        return;
+
+    // Whether its menu is open is known on press only: the press outside the menu closes it right
+    // after (the compositor dismisses the popup), so on release it'd always open again
+    if (e.pressed)
+    {
+        m_menuWasOpen = GetFirm()->activeTopbarItem.get() == this;
+        return;
+    }
+
+    // Clicked again: closes it, like macOS
+    GetFirm()->setActiveTopbarItem(m_menuWasOpen ? nullptr : this);
+    m_menuWasOpen = false;
 }

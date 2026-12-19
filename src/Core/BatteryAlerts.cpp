@@ -51,6 +51,7 @@ void BatteryAlerts::update() noexcept
 
     SVNotification n;
     n.appName = "Battery";
+    n.desktopEntry = "org.cuarzo.Settings"; // The system's: always shown (see SVNotificationApps::AlwaysAllowed())
     n.replaces = m_id; // The low one becomes the critical one
 
     if (level == Warning::Low)
