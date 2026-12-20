@@ -1,11 +1,6 @@
 #ifndef TYPES_H
 #define TYPES_H
 
-#define DEFAULT_ICON_THEME "WhiteSur-light"
-
-// WhiteSur-light doesn't inherit WhiteSur, which has icons it lacks (e.g. battery-level-*-symbolic).
-#define FALLBACK_ICON_THEME "WhiteSur"
-
 constexpr float TOPBAR_HEIGHT { 24.f };
 constexpr int TOPBAR_WINDOW_GAP { 1 }; // Reserved below the bar (exclusive zone), not drawn: a gap above windows
 constexpr float TOPBAR_ICON_SIZE { 14.f };

@@ -23,7 +23,7 @@ std::shared_ptr<RImage> Assets::loadIcon(const std::string &icon, Int32 size) no
     ABIconKey key;
     key.names = { icon };
     key.size = size;
-    key.themes = { DEFAULT_ICON_THEME, FALLBACK_ICON_THEME, "" };
+    key.themes = ABIconKey::DesktopThemes();
 
     return m_ab->icon(key, { size, size });
 }
