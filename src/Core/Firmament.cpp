@@ -3,6 +3,7 @@
 #include <Marco/MScreen.h>
 #include <fstream>
 #include <cctype>
+#include <unistd.h>
 #include <chrono>
 #include <ctime>
 
@@ -1141,9 +1142,13 @@ void Firmament::updateActiveClient() noexcept
     m_shownAppId = heaven->activeClientAppId();
     m_shownAppName = heaven->activeClientAppName();
 
-    const bool unregistered { !client && (heaven->activeClientPid() != 0 ||
-                                          !heaven->activeClientAppId().empty() ||
-                                          !heaven->activeClientAppName().empty()) };
+    // Firmament's own windows (e.g. About This Computer, the Restart confirmation) belong to the
+    // system, not to an app named after its process: Desk's menus stay meanwhile
+    const bool own { !client && heaven->activeClientPid() == UInt32(getpid()) };
+
+    const bool unregistered { !client && !own && (heaven->activeClientPid() != 0 ||
+                                                  !heaven->activeClientAppId().empty() ||
+                                                  !heaven->activeClientAppName().empty()) };
 
     if (unregistered)
         unregisteredAppId = heaven->activeClientAppId();
@@ -1181,7 +1186,7 @@ void Firmament::updateActiveClient() noexcept
     }
     else
     {
-        // Nothing active: show the built-in Desk defaults.
+        // Nothing active (or Firmament's own window): show the built-in Desk defaults.
         appName = "Desk";
         source = &deskMenus->topbar;
     }
