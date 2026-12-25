@@ -858,7 +858,10 @@ void Firmament::hideTopbarOutline() noexcept
 
 void Firmament::initHeaven() noexcept
 {
-    heaven = HNBar::GetOrMake();
+    // Besides Heaven clients, apps with DBusMenu menus (e.g. GTK ones with appmenu-gtk-module)
+    HNBar::Options options;
+    options.protocols = HNMenuProtocol::Native | HNMenuProtocol::DBusMenu;
+    heaven = HNBar::GetOrMake(options);
     if (!heaven)
         return;
 
@@ -1108,6 +1111,12 @@ void Firmament::endGhost() noexcept
     m_ghostTitles.clear();
 }
 
+HNClient *Firmament::activeHeavenClient() const noexcept
+{
+    auto *client { heaven ? heaven->activeClient() : nullptr };
+    return client && !client->isSynthetic() ? client : nullptr;
+}
+
 void Firmament::updateActiveClient() noexcept
 {
     std::string appName;
@@ -1146,7 +1155,8 @@ void Firmament::updateActiveClient() noexcept
     // system, not to an app named after its process: Desk's menus stay meanwhile
     const bool own { !client && heaven->activeClientPid() == UInt32(getpid()) };
 
-    const bool unregistered { !client && !own && (heaven->activeClientPid() != 0 ||
+    // An app whose menus come from DBusMenu is like an unregistered one, except for its menu bar
+    const bool unregistered { (!client || client->isSynthetic()) && !own && (heaven->activeClientPid() != 0 ||
                                                   !heaven->activeClientAppId().empty() ||
                                                   !heaven->activeClientAppName().empty()) };
 
@@ -1166,7 +1176,7 @@ void Firmament::updateActiveClient() noexcept
         appActions->setAppId(unregisteredAppId); // async: onChanged re-runs this when actions arrive
     }
 
-    if (client)
+    if (client && !client->isSynthetic())
     {
         // A Heaven client: use its name and its published menu bar.
         appName = client->name();
@@ -1182,7 +1192,12 @@ void Firmament::updateActiveClient() noexcept
         // app menu switches to native mode.
         nativeClient = true;
         appName = UnregisteredAppName(*heaven);
-        source = appActions->topbar() ? appActions->topbar() : &nativeMenus->topbar;
+
+        if (client)
+            source = TopbarModel::From(client->activeTopbar()); // Its DBusMenu menus
+
+        if (!source)
+            source = appActions->topbar() ? appActions->topbar() : &nativeMenus->topbar;
     }
     else
     {

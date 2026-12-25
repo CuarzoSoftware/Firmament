@@ -48,6 +48,10 @@ public:
     std::unique_ptr<AppMenu> appMenu;
     std::unique_ptr<NativeMenus> nativeMenus;
 
+    /// The active Heaven client, or nullptr if none or it can't handle About, Settings and Quit (its
+    /// menus come from DBusMenu, see HNClient::isSynthetic()).
+    HNClient *activeHeavenClient() const noexcept;
+
     /// GTK (org.gtk.Actions) and .desktop actions of the active app when it isn't a registered
     /// Heaven client (tracked from the app id reported by the compositor).
     std::unique_ptr<AppActions> appActions;
