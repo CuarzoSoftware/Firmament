@@ -641,7 +641,7 @@ void Firmament::setActiveTopbarItem(TopbarItem *item, const CZInputEvent *grab, 
         m_pendingTopbarItem.reset();
 
         if (!grab)
-            grab = &AKApp::Get()->pointer().history().button;
+            grab = &AKApp::Get()->latestInput();
 
         // An app's menu: let the app update it first (e.g. a "recent files" submenu), then open it.
         // The previous menu (if any) stays open meanwhile, so switching menus doesn't flicker.

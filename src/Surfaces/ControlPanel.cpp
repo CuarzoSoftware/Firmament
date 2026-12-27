@@ -584,7 +584,7 @@ void ControlPanel::openAudioMenu(bool input) noexcept
     }
 
     // A child of the panel, grabbing the keyboard from it (the click that opened it, if any)
-    const auto &click { AKApp::Get()->pointer().history().button };
+    const CZInputEvent &click { AKApp::Get()->latestInput() };
     menu.popup(input ? m_inputButton : m_outputButton, click.serial ? &click : nullptr);
 }
 
