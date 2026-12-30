@@ -34,6 +34,7 @@ class Assets;
 class ControlPanel;
 class BatteryAlerts;
 class Controls;
+class ForceQuitWindow;
 
 // Surfaces — custom Marco surfaces.
 class TopbarSurface;

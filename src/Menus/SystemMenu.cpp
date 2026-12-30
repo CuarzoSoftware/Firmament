@@ -1,4 +1,5 @@
 #include <Menus/SystemMenu.h>
+#include <Windows/ForceQuitWindow.h>
 #include <Nodes/MenuRow.h>
 #include <Models/MenuModel.h>
 #include <CZ/Marco/MApp.h>
@@ -12,7 +13,6 @@
 #include <CZ/XDG/XDGGPU.h>
 #include <sys/utsname.h>
 #include <sys/types.h>
-#include <signal.h>
 #include <unistd.h>
 #include <pwd.h>
 #include <format>
@@ -62,20 +62,7 @@ SystemMenu::SystemMenu() noexcept
     store->setHidden(!SoftwareCenter());
 
     addDivider(m_menu);
-    m_forceQuit = addAction(m_menu, "Force Quit…");
-    m_forceQuit->onClicked = [this]{
-        const UInt32 pid { m_appPid };
-        const std::string name { m_appName };
-
-        if (pid == 0)
-            return;
-
-        confirm(std::format("Force “{}” to quit?", name), "You will lose any unsaved changes.", "Force Quit", [pid, name]{
-            Log(CZInfo, CZLN, "Force quitting {} (pid {})", name, pid);
-            ::kill(pid_t(pid), SIGKILL);
-        });
-    };
-    setActiveApp({}, 0);
+    addAction(m_menu, "Force Quit…", "⌥⌘⎋")->onClicked = [this]{ showForceQuit(); };
 
     addDivider(m_menu);
     addAction(m_menu, "Sleep")->onClicked = []{ Ctl()->suspend(); };
@@ -100,17 +87,12 @@ SystemMenu::SystemMenu() noexcept
 
 SystemMenu::~SystemMenu() noexcept = default;
 
-void SystemMenu::setActiveApp(const std::string &name, UInt32 pid) noexcept
+void SystemMenu::showForceQuit() noexcept
 {
-    // Not Firmament itself, nor apps whose process isn't known (e.g. X11 ones: shared by all of them)
-    m_appName = name;
-    m_appPid = pid == UInt32(getpid()) ? 0 : pid;
-
     if (!m_forceQuit)
-        return;
+        m_forceQuit = std::make_unique<ForceQuitWindow>();
 
-    m_forceQuit->setText(m_appPid && !name.empty() ? std::format("Force Quit “{}”…", name) : "Force Quit…");
-    m_forceQuit->setEnabled(m_appPid != 0 && !name.empty());
+    m_forceQuit->show(m_appPid);
 }
 
 void SystemMenu::confirm(const std::string &title, const std::string &message, const std::string &button,

@@ -324,10 +324,17 @@ static int GetBarScaleMethod(sd_bus_message *m, void *, sd_bus_error *)
     return sd_bus_reply_method_return(m, "d", double(GetFirm()->uiScale()));
 }
 
+static int ShowForceQuitMethod(sd_bus_message *m, void *, sd_bus_error *)
+{
+    GetFirm()->systemMenu->showForceQuit();
+    return sd_bus_reply_method_return(m, "");
+}
+
 static const sd_bus_vtable FirmamentVTable[]
 {
     SD_BUS_VTABLE_START(0),
     SD_BUS_METHOD("SetBarScale", "d", "", SetBarScaleMethod, SD_BUS_VTABLE_UNPRIVILEGED),
+    SD_BUS_METHOD("ShowForceQuit", "", "", ShowForceQuitMethod, SD_BUS_VTABLE_UNPRIVILEGED),
     SD_BUS_METHOD("GetBarScale", "", "d", GetBarScaleMethod, SD_BUS_VTABLE_UNPRIVILEGED),
     SD_BUS_VTABLE_END
 };
@@ -1209,7 +1216,7 @@ void Firmament::updateActiveClient() noexcept
     setActiveSource(source);
     appMenu->setAppName(appName);
     appMenu->setNativeMode(nativeClient);
-    systemMenu->setActiveApp(source == &deskMenus->topbar ? std::string {} : appName, heaven->activeClientPid());
+    systemMenu->setActiveApp(own ? 0 : heaven->activeClientPid());
 
     for (MScreen *s : marco->screens())
         if (auto *tb { static_cast<TopbarSurface*>(s->userData) })

@@ -149,7 +149,8 @@ private:
     void saveSettings() noexcept;
     float m_uiScale { TOPBAR_DEFAULT_SCALE };
 
-    /// org.cuarzo.Firmament at /org/cuarzo/Firmament (user bus): SetBarScale(d), GetBarScale() → d.
+    /// org.cuarzo.Firmament at /org/cuarzo/Firmament (user bus): SetBarScale(d), GetBarScale() → d,
+    /// ShowForceQuit() (⌥⌘Esc, from Crystals: see ForceQuitWindow).
     /// Also follows Crystals' screen recordings (org.cuarzo.Crystals.Screenshot: IsRecording(),
     /// RecordingChanged(b)).
     void initBus() noexcept;

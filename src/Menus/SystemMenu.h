@@ -8,7 +8,7 @@
 #include <string>
 
 namespace CZ { class MDialog; }
-class MenuRow;
+class ForceQuitWindow;
 
 /**
  * @brief The menu opened by the system (Cuarzo) logo at the far left of every topbar, like the
@@ -17,8 +17,7 @@ class MenuRow;
  * - **About This Computer**: a dialog with the system, its kernel, processor, memory and graphics.
  * - **System Settings…**: Cuarzo's settings (see Controls::openSettings()).
  * - **App Store…**: the installed software center (GNOME Software, Discover...), hidden if none.
- * - **Force Quit “<app>”…**: kills the active app (SIGKILL) once confirmed. Disabled with no app
- *   active, or if its process isn't known (X11 apps).
+ * - **Force Quit…** (⌥⌘Esc): the open apps, to kill the ones that don't respond (see ForceQuitWindow).
  * - **Sleep**, **Restart…**, **Shut Down…** (logind; the last two confirmed first).
  * - **Lock Screen** (cz-doorman-lock), **Log Out “<user>”…** (confirmed first).
  */
@@ -30,8 +29,11 @@ public:
 
     MenuModel *menu() const noexcept { return m_menu; }
 
-    /// The active app changed (see Firmament): Force Quit names it. Empty: none (Desk's menus).
-    void setActiveApp(const std::string &name, CZ::UInt32 pid) noexcept;
+    /// The active app changed (see Firmament): the one selected when Force Quit opens. 0: none, or unknown.
+    void setActiveApp(CZ::UInt32 pid) noexcept { m_appPid = pid; }
+
+    /// Shows the Force Quit window (also ⌥⌘Esc, see Firmament's D-Bus methods).
+    void showForceQuit() noexcept;
 
 private:
     /// Asks first: @p action runs if @p button is clicked.
@@ -40,10 +42,9 @@ private:
     void showAbout() noexcept;
 
     MenuModel *m_menu {};
-    MenuRow *m_forceQuit {};
-    std::string m_appName;
     CZ::UInt32 m_appPid { 0 };
     std::unique_ptr<CZ::MDialog> m_dialog; // The one shown (replaced by the next)
+    std::unique_ptr<ForceQuitWindow> m_forceQuit; // Created the first time
 };
 
 #endif // SYSTEMMENU_H
