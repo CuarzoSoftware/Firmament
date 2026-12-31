@@ -4,52 +4,52 @@
 
 DeskMenus::DeskMenus() noexcept
 {
-    // Archivo
-    auto *archivo { newMenu("Archivo") };
-    topbar.insertMenu(archivo, nullptr);
-    addAction(archivo, "Nuevo", "⌃N");
-    addAction(archivo, "Abrir…", "⌃O");
-    auto *recientes { addSubMenu(archivo, "Abrir Reciente") };
-    addAction(recientes, "documento.txt");
-    addAction(recientes, "informe.pdf");
-    addDivider(recientes);
-    addAction(recientes, "Vaciar Menú");
-    addDivider(archivo);
-    addAction(archivo, "Guardar", "⌃S");
-    addAction(archivo, "Cerrar", "⌃W");
+    // File
+    auto *file { newMenu("File") };
+    topbar.insertMenu(file, nullptr);
+    addAction(file, "New", "⌃N");
+    addAction(file, "Open…", "⌃O");
+    auto *recent { addSubMenu(file, "Open Recent") };
+    addAction(recent, "document.txt");
+    addAction(recent, "report.pdf");
+    addDivider(recent);
+    addAction(recent, "Clear Menu");
+    addDivider(file);
+    addAction(file, "Save", "⌃S");
+    addAction(file, "Close", "⌃W");
 
-    // Edición
-    auto *edicion { newMenu("Edición") };
-    topbar.insertMenu(edicion, nullptr);
-    addAction(edicion, "Deshacer", "⌃Z");
-    addAction(edicion, "Rehacer", "⌃⇧Z");
-    addDivider(edicion);
-    addAction(edicion, "Cortar", "⌃X");
-    addAction(edicion, "Copiar", "⌃C");
-    addAction(edicion, "Pegar", "⌃V");
+    // Edit
+    auto *edit { newMenu("Edit") };
+    topbar.insertMenu(edit, nullptr);
+    addAction(edit, "Undo", "⌃Z");
+    addAction(edit, "Redo", "⌃⇧Z");
+    addDivider(edit);
+    addAction(edit, "Cut", "⌃X");
+    addAction(edit, "Copy", "⌃C");
+    addAction(edit, "Paste", "⌃V");
 
-    // Visualización
-    auto *ver { newMenu("Visualización") };
-    topbar.insertMenu(ver, nullptr);
-    addToggle(ver, "Mostrar Barra Lateral", true);
-    addToggle(ver, "Mostrar Barra de Estado");
-    addDivider(ver);
-    addAction(ver, "Pantalla Completa", "⌃F");
+    // View
+    auto *view { newMenu("View") };
+    topbar.insertMenu(view, nullptr);
+    addToggle(view, "Show Sidebar", true);
+    addToggle(view, "Show Status Bar");
+    addDivider(view);
+    addAction(view, "Enter Full Screen", "⌃F");
 
-    // Ir
-    auto *ir { newMenu("Ir") };
-    topbar.insertMenu(ir, nullptr);
-    addAction(ir, "Atrás", "⌃[");
-    addAction(ir, "Adelante", "⌃]");
+    // Go
+    auto *go { newMenu("Go") };
+    topbar.insertMenu(go, nullptr);
+    addAction(go, "Back", "⌃[");
+    addAction(go, "Forward", "⌃]");
 
-    // Ventana
-    auto *ventana { newMenu("Ventana") };
-    topbar.insertMenu(ventana, nullptr);
-    addAction(ventana, "Minimizar", "⌃M");
-    addAction(ventana, "Zoom");
+    // Window
+    auto *window { newMenu("Window") };
+    topbar.insertMenu(window, nullptr);
+    addAction(window, "Minimize", "⌃M");
+    addAction(window, "Zoom");
 
-    // Ayuda
-    auto *ayuda { newMenu("Ayuda") };
-    topbar.insertMenu(ayuda, nullptr);
-    addAction(ayuda, "Ayuda de Desk");
+    // Help
+    auto *help { newMenu("Help") };
+    topbar.insertMenu(help, nullptr);
+    addAction(help, "Desk Help");
 }
