@@ -8,10 +8,12 @@
 #include <Core/CZBus.h>
 #include <Core/CZEventSource.h>
 #include <CZ/Core/CZBusWorker.h>
+#include <CZ/Core/CZFileMonitor.h>
 #include <map>
 #include <sys/types.h>
 #include <memory>
 #include <string>
+#include <vector>
 
 struct sd_bus_slot;
 
@@ -100,7 +102,7 @@ private:
 
     pid_t m_nightLightPid { -1 };
     std::shared_ptr<CZEventSource> m_nightLightWatch; // pidfd: gammastep exited
-    std::shared_ptr<CZEventSource> m_nightLightFiles; // inotify: the state and the temperature
+    std::vector<std::unique_ptr<CZFileMonitor>> m_nightLightFiles; // The state and the temperature
     int m_nightLightTemperature { 0 };                // Of the gammastep running
 
     std::shared_ptr<CZBus> m_system;

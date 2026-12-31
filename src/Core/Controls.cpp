@@ -1,4 +1,7 @@
 #include <CZ/Core/Utils/CZProcess.h>
+#include <CZ/Core/Utils/CZConfigFile.h>
+#include <CZ/Core/Utils/CZFileUtils.h>
+#include <CZ/Core/CZFileMonitor.h>
 #include <Core/Controls.h>
 #include <Core/Log.h>
 #include <Marco/MApp.h>
@@ -13,7 +16,6 @@
 #include <unistd.h>
 #include <signal.h>
 #include <spawn.h>
-#include <sys/inotify.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 
@@ -50,37 +52,10 @@ static void SetBoolProperty(sd_bus *bus, const char *dest, const char *path, con
         }, nullptr, "ssv", iface, prop, "b", int(value));
 }
 
-static bool InPath(const char *program) noexcept
-{
-    const char *path { getenv("PATH") };
-
-    if (!path)
-        return false;
-
-    std::string p { path };
-    size_t start { 0 };
-
-    while (start <= p.size())
-    {
-        const size_t end { std::min(p.find(':', start), p.size()) };
-
-        if (access((p.substr(start, end - start) + "/" + program).c_str(), X_OK) == 0)
-            return true;
-
-        start = end + 1;
-    }
-
-    return false;
-}
-
 // Where the Night Shift state is remembered.
 static std::filesystem::path NightLightFile() noexcept
 {
-    const char *config { getenv("XDG_CONFIG_HOME") };
-    const char *home { getenv("HOME") };
-    const std::filesystem::path dir { config && *config ? std::filesystem::path(config) :
-                                      std::filesystem::path(home ? home : "/tmp") / ".config" };
-    return dir / "cz-firmament" / "night-light";
+    return CZConfigFile::Path("cz-firmament", "night-light");
 }
 
 /* ------------------------------------------ Controls ------------------------------------------ */
@@ -149,7 +124,7 @@ Controls::Controls() noexcept
     }
 
     // Night Shift: on again if it was when the session ended, and as the schedule says (Settings)
-    nightLightAvailable = InPath("gammastep");
+    nightLightAvailable = !CZProcess::Find("gammastep").empty();
 
     if (nightLightAvailable)
     {
@@ -591,12 +566,7 @@ void Controls::setNightLight(bool on) noexcept
 
     // Remembered for the next session (and seen by Settings' schedule task)
     if (SavedNightLight() != on || !std::filesystem::exists(NightLightFile()))
-    {
-        std::error_code ec;
-        std::filesystem::create_directories(NightLightFile().parent_path(), ec);
-        std::ofstream f { NightLightFile() };
-        f << (on ? "on" : "off") << '\n';
-    }
+        CZFileUtils::Write(NightLightFile(), on ? "on\n" : "off\n");
 
     applyNightLight(on);
 }
@@ -666,36 +636,8 @@ void Controls::startNightLight() noexcept
 
 void Controls::watchNightLightFiles() noexcept
 {
-    const int fd { inotify_init1(IN_NONBLOCK | IN_CLOEXEC) };
-
-    if (fd < 0)
-        return;
-
-    // Through their folders: the files may not exist yet, and are replaced when saved
-    for (const auto &dir : { NightLightFile().parent_path(), ScheduleFile().parent_path() })
-    {
-        std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
-        inotify_add_watch(fd, dir.c_str(), IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE | IN_DELETE);
-    }
-
-    m_nightLightFiles = CZEventSource::Make(fd, EPOLLIN, CZOwn::Own, [this](int fd, UInt32, CZEventSource*) {
-        alignas(inotify_event) char buffer[4096];
-        bool changed { false };
-        ssize_t n;
-
-        while ((n = read(fd, buffer, sizeof(buffer))) > 0)
-            for (char *p { buffer }; p < buffer + n; p += sizeof(inotify_event) + reinterpret_cast<inotify_event*>(p)->len)
-            {
-                const auto *e { reinterpret_cast<inotify_event*>(p) };
-
-                if (e->len > 0 && (strcmp(e->name, "night-light") == 0 || strcmp(e->name, "schedule.conf") == 0))
-                    changed = true;
-            }
-
-        if (changed)
-            nightLightFilesChanged();
-    });
+    for (const auto &file : { NightLightFile(), ScheduleFile() })
+        m_nightLightFiles.emplace_back(std::make_unique<CZFileMonitor>(file, [this](CZFileMonitor*){ nightLightFilesChanged(); }, 50));
 }
 
 void Controls::nightLightFilesChanged() noexcept
@@ -754,9 +696,9 @@ void Controls::lock() noexcept
 {
     // Cuarzo's lock screen (cz-doorman), another session-lock client, or ask logind (whatever
     // locker listens for it).
-    if (InPath("cz-doorman-lock"))
+    if (!CZProcess::Find("cz-doorman-lock").empty())
         CZProcess::SpawnDetached({ "cz-doorman-lock" });
-    else if (InPath("swaylock"))
+    else if (!CZProcess::Find("swaylock").empty())
         CZProcess::SpawnDetached({ "swaylock", "-f", "-c", "000000" });
     else
         logindCall("Lock", true);
@@ -765,11 +707,11 @@ void Controls::lock() noexcept
 void Controls::openSettings() noexcept
 {
     // Cuarzo's, else another desktop's (GNOME Settings refuses to run outside GNOME without this)
-    if (InPath("cz-settings"))
+    if (!CZProcess::Find("cz-settings").empty())
         MApp::Get()->launch({ "cz-settings" });
-    else if (InPath("gnome-control-center"))
+    else if (!CZProcess::Find("gnome-control-center").empty())
         MApp::Get()->launch({ "gnome-control-center" }, { "XDG_CURRENT_DESKTOP=GNOME" });
-    else if (InPath("systemsettings"))
+    else if (!CZProcess::Find("systemsettings").empty())
         MApp::Get()->launch({ "systemsettings" });
     else
         Log(CZWarning, CZLN, "No system settings app found (cz-settings, gnome-control-center, systemsettings)");
@@ -777,7 +719,7 @@ void Controls::openSettings() noexcept
 
 void Controls::openWiFiSettings() noexcept
 {
-    if (InPath("cz-settings"))
+    if (!CZProcess::Find("cz-settings").empty())
         MApp::Get()->launch({ "cz-settings", "wifi" });
     else
         openSettings();
@@ -785,7 +727,7 @@ void Controls::openWiFiSettings() noexcept
 
 void Controls::openSoundSettings() noexcept
 {
-    if (InPath("cz-settings"))
+    if (!CZProcess::Find("cz-settings").empty())
         MApp::Get()->launch({ "cz-settings", "sound" });
     else
         openSettings();

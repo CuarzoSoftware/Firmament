@@ -2,7 +2,6 @@
 #include <Core/Log.h>
 #include <Marco/MScreen.h>
 #include <fstream>
-#include <cctype>
 #include <unistd.h>
 #include <chrono>
 #include <ctime>
@@ -17,9 +16,12 @@
 #include <Nodes/TopbarItem.h>
 #include <AK/AKApp.h>
 #include <algorithm>
+#include <format>
 #include <Menus/SystemMenu.h>
 #include <CZ/Services/SVNotificationsClient.h>
 #include <CZ/Core/CZBus.h>
+#include <CZ/Core/Utils/CZConfigFile.h>
+#include <CZ/Core/Utils/CZFileUtils.h>
 #include <systemd/sd-bus.h>
 #include <CZ/Services/SVStatus.h>
 #include <Core/BatteryAlerts.h>
@@ -27,7 +29,6 @@
 #include <Core/Controls.h>
 #include <Core/CZTime.h>
 #include <Core/CZDate.h>
-#include <XDG/XDGINI.h>
 #include <filesystem>
 #include <cmath>
 #include <cstring>
@@ -227,56 +228,22 @@ Firmament::~Firmament() noexcept
 
 static std::filesystem::path SettingsPath() noexcept
 {
-    std::filesystem::path dir;
-
-    if (const char *config { getenv("XDG_CONFIG_HOME") }; config && config[0] == '/')
-        dir = config;
-    else if (const char *home { getenv("HOME") }; home && home[0] == '/')
-        dir = std::filesystem::path(home) / ".config";
-
-    return dir / "cz-firmament" / "firmament.conf";
+    return CZConfigFile::Path("cz-firmament", "firmament.conf");
 }
 
 void Firmament::loadSettings() noexcept
 {
-    std::error_code ec;
-
-    if (!std::filesystem::is_regular_file(SettingsPath(), ec))
-        return;
-
-    auto ini { XDGINI::LoadFile(SettingsPath()) };
-
-    if (!ini)
-        return;
-
-    if (auto group { ini->find("Topbar") }; group != ini->end())
-        if (auto it { group->second.find("Scale") }; it != group->second.end())
-        {
-            const float value { std::strtof(it->second.c_str(), nullptr) };
-
+    CZConfigFile::Read(SettingsPath(), [this](std::string_view, std::string_view key, const std::string &value) {
+        if (key == "Scale")
             for (const float scale : TOPBAR_SCALES)
-                if (std::fabs(scale - value) < 0.01f)
+                if (std::fabs(scale - CZConfigFile::Number(value, 0.f, 10.f, 0.f)) < 0.01f)
                     m_uiScale = scale;
-        }
+    });
 }
 
 void Firmament::saveSettings() noexcept
 {
-    const auto path { SettingsPath() };
-    std::error_code ec;
-    std::filesystem::create_directories(path.parent_path(), ec);
-
-    const auto tmp { path.string() + ".tmp" };
-    {
-        std::ofstream out { tmp, std::ios::trunc };
-
-        if (!out)
-            return;
-
-        out << "[Topbar]\nScale=" << m_uiScale << '\n';
-    }
-
-    std::filesystem::rename(tmp, path, ec);
+    CZFileUtils::Write(SettingsPath(), std::format("[Topbar]\nScale={}\n", m_uiScale));
 }
 
 void Firmament::setUIScale(float scale) noexcept

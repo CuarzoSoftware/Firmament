@@ -11,12 +11,10 @@
 #include <Core/Events/CZPointerButtonEvent.h>
 #include <linux/input-event-codes.h>
 #include <AK/AKApp.h>
+#include <CZ/AK/AKPicture.h>
 #include <CZ/Ream/RCore.h>
 #include <CZ/Ream/RDevice.h>
 #include <CZ/Ream/RImage.h>
-#include <CZ/skia/core/SkBitmap.h>
-#include <CZ/skia/core/SkCanvas.h>
-#include <CZ/skia/core/SkRRect.h>
 #include <drm_fourcc.h>
 #include <algorithm>
 #include <cmath>
@@ -63,43 +61,6 @@ static std::string ShortName(const std::string &name, size_t max = MaxSsidChars)
 
 static constexpr SkScalar ArtworkSize { 46.f };
 static constexpr size_t MaxNowPlayingChars { 24 };
-
-// A rounded square (white, antialiased, on transparent) of @p size pixels: the artwork's mask, drawn
-// on the CPU at the size it's shown at (see AKAvatar).
-static std::shared_ptr<RImage> RoundedMask(Int32 size, SkScalar radius) noexcept
-{
-    auto ream { RCore::Get() };
-
-    if (!ream || !ream->mainDevice() || size <= 0)
-        return {};
-
-    const auto &formats { ream->mainDevice()->textureFormats().formats() };
-    const auto format { formats.find(DRM_FORMAT_ABGR8888) };
-
-    if (format == formats.end())
-        return {};
-
-    SkBitmap bitmap;
-
-    if (!bitmap.tryAllocPixels(SkImageInfo::Make(size, size, kRGBA_8888_SkColorType, kPremul_SkAlphaType)))
-        return {};
-
-    {
-        SkCanvas c { bitmap };
-        c.clear(SK_ColorTRANSPARENT);
-        SkPaint paint;
-        paint.setAntiAlias(true);
-        paint.setColor(SK_ColorWHITE);
-        c.drawRRect(SkRRect::MakeRectXY(SkRect::MakeWH(size, size), radius, radius), paint);
-    }
-
-    RPixelBufferInfo info {};
-    info.pixels = static_cast<UInt8*>(bitmap.getPixels());
-    info.stride = UInt32(bitmap.rowBytes());
-    info.format = format->format();
-    info.size = SkISize::Make(size, size);
-    return RImage::MakeFromPixels(info, *format);
-}
 
 // The picture at @p path, or nullptr
 static std::shared_ptr<RImage> LoadPicture(const std::string &path) noexcept
@@ -622,7 +583,7 @@ void ControlPanel::updateNowPlaying() noexcept
                 m_artwork.setCustomSrcRectScale(1.f);
                 m_artwork.setCustomSrcRect(SkRect::MakeXYWH((size.width() - side) / 2.f, (size.height() - side) / 2.f, side, side));
                 const Int32 px { Int32(ArtworkSize) * std::max(1, scale()) };
-                m_artwork.setMask(RoundedMask(px, 8.f * std::max(1, scale())));
+                m_artwork.setMask(AKPicture::Mask({ px, px }, 8.f * std::max(1, scale())));
             }
         }
 
