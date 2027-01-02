@@ -9,6 +9,7 @@
 #include <Core/CZEventSource.h>
 #include <CZ/Core/CZBusWorker.h>
 #include <CZ/Core/CZFileMonitor.h>
+#include <CZ/Services/SVBluetooth.h>
 #include <map>
 #include <sys/types.h>
 #include <memory>
@@ -23,7 +24,7 @@ using namespace CZ;
  * @brief The system controls behind the control panel: radios, lights, appearance and session.
  *
  * - Wi-Fi: NetworkManager's WirelessEnabled.
- * - Bluetooth: the BlueZ adapter's Powered (unblocking its radio first if needed).
+ * - Bluetooth: see SVBluetooth.
  * - High performance: power-profiles-daemon's ActiveProfile, "performance" when on and
  *   "power-saver" when off (balanced if the daemon has no power saver).
  * - Display brightness and keyboard light: sysfs backlight/LEDs, set through logind
@@ -68,6 +69,7 @@ public:
     void lock() noexcept;
     void openSettings() noexcept;
     void openWiFiSettings() noexcept; ///< System Settings' Wi-Fi pane (or openSettings())
+    void openBluetoothSettings() noexcept; ///< System Settings' Bluetooth pane (or openSettings())
     void openSoundSettings() noexcept; ///< System Settings' Sound pane (or openSettings())
     void suspend() noexcept;
     void restart() noexcept;
@@ -106,8 +108,8 @@ private:
     int m_nightLightTemperature { 0 };                // Of the gammastep running
 
     std::shared_ptr<CZBus> m_system;
-    sd_bus_slot *m_nmMatch {}, *m_bluezMatch {}, *m_ppdMatch {}, *m_ppdLegacyMatch {};
-    std::string m_bluezAdapter;
+    sd_bus_slot *m_nmMatch {}, *m_ppdMatch {}, *m_ppdLegacyMatch {};
+    std::shared_ptr<SVBluetooth> m_bluetooth { SVBluetooth::GetOrMake() };
     std::string m_ppdService; // The power-profiles-daemon name that answered
 
     std::shared_ptr<CZEventSource> m_rfkill;
@@ -116,8 +118,7 @@ private:
     std::string m_backlight, m_keyboardLed; // sysfs names
     UInt32 m_backlightMax { 0 }, m_keyboardMax { 0 }, m_keyboardLast { 0 };
     SkScalar m_pendingBrightness { -1.f };
-    std::unique_ptr<CZTimer> m_brightnessTimer, m_bluetoothRetry, m_bluetoothRefresh;
-    bool m_bluetoothBusy { false }, m_bluetoothAgain { false };
+    std::unique_ptr<CZTimer> m_brightnessTimer;
 
     // Last: destroyed first, so no completion runs on a half destroyed object.
     CZBusWorker m_worker;

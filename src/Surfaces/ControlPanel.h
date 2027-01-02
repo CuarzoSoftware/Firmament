@@ -20,6 +20,7 @@
 #include <Core/CZTimer.h>
 #include <AK/Effects/AKBackgroundBoxShadowEffect.h>
 #include <Core/Types.h>
+#include <Nodes/BluetoothList.h>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -38,6 +39,8 @@ using namespace CZ;
  *   saving), Dark Mode, Night Shift and Keyboard Light.
  * - The Wi-Fi tile's caret (at its right) shows the networks in range right under its row (a
  *   scrollable list with a maximum height): pressing one joins it (asking for its password inline if needed). See SVWiFi.
+ * - The Bluetooth tile's caret shows the user's devices the same way, to connect and disconnect them
+ *   (see BluetoothList). Only one of both lists is shown at a time.
  * - Sliders: display brightness, output volume and microphone level. The sound ones end with a
  *   button opening a menu: Advanced Settings… (System Settings' Sound pane), then the outputs
  *   (inputs) to choose from, and the channels of multichannel ones (pairs for outputs, single
@@ -173,6 +176,7 @@ private:
 
     // The Wi-Fi networks list
     void setWiFiExpanded(bool expanded) noexcept;
+    void setBluetoothExpanded(bool expanded) noexcept;
     void updateWiFiList() noexcept;
     void joinNetwork(const SVWiFiNetwork &network) noexcept;
     void askPassword(const SVWiFiNetwork &network, bool wrong) noexcept;
@@ -228,6 +232,10 @@ private:
     std::unique_ptr<CZTimer> m_scanTimer, m_messageTimer;
     std::string m_message;
     bool m_wifiExpanded { false };
+
+    // Bluetooth devices, shown by the Bluetooth tile's caret (moved like the Wi-Fi networks)
+    BluetoothList m_bluetoothList { &m_root };
+    bool m_bluetoothExpanded { false };
 
     // Slider cards.
     Card m_displayCard { YGFlexDirectionColumn, &m_root };

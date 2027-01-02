@@ -1,6 +1,8 @@
 #ifndef TYPES_H
 #define TYPES_H
 
+#include <string>
+
 constexpr float TOPBAR_HEIGHT { 24.f };
 constexpr int TOPBAR_WINDOW_GAP { 1 }; // Reserved below the bar (exclusive zone), not drawn: a gap above windows
 constexpr float TOPBAR_ICON_SIZE { 14.f };
@@ -59,5 +61,8 @@ class NativeMenus;
 class AppActions;
 
 Firmament *GetFirm() noexcept;
+
+/// @p text with at most @p maxChars characters: longer ones are cut, with an ellipsis.
+std::string ShortText(const std::string &text, size_t maxChars) noexcept;
 
 #endif // TYPES_H

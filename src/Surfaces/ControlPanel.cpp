@@ -47,18 +47,6 @@ static const CZAdaptiveColor CardColor { 0x40FFFFFF, 0x08FFFFFF }; // Dark: AKTh
 static const CZAdaptiveColor CardShadowColor { 0x1F000000, 0x47000000 };
 static const CZAdaptiveColor TileColor { 0x00000000, 0x00000000 }; // Tiles: on their card
 
-// Long names cut (with an ellipsis): the panel keeps its width.
-static std::string ShortName(const std::string &name, size_t max = MaxSsidChars) noexcept
-{
-    size_t chars { 0 }, i { 0 };
-
-    for (; i < name.size(); i++)
-        if ((name[i] & 0xC0) != 0x80 && chars++ == max)
-            return name.substr(0, i) + "…";
-
-    return name;
-}
-
 static constexpr SkScalar ArtworkSize { 46.f };
 static constexpr size_t MaxNowPlayingChars { 24 };
 
@@ -161,6 +149,8 @@ ControlPanel::ControlPanel() noexcept
     m_wifi->onToggled = [](bool on){ GetFirm()->controls->setWifi(on); };
     m_wifi->setExpandable(true);
     m_wifi->onExpand = [this]{ setWiFiExpanded(!m_wifiExpanded); };
+    m_bluetooth->setExpandable(true);
+    m_bluetooth->onExpand = [this]{ setBluetoothExpanded(!m_bluetoothExpanded); };
     m_bluetooth->onToggled = [](bool on){ GetFirm()->controls->setBluetooth(on); };
     m_performance->onToggled = [](bool on){ GetFirm()->controls->setPerformance(on); };
     m_darkMode->onToggled = [](bool on){ GetFirm()->controls->setDarkMode(on); };
@@ -239,10 +229,22 @@ ControlPanel::ControlPanel() noexcept
         updateWiFiList();
     });
 
+    // Bluetooth devices, likewise
+    m_bluetoothList.insertAfter(m_tileRows.front().get());
+    m_bluetoothList.setVisible(false);
+    m_bluetoothList.onSettings = [this]{ closeAndRun([]{ GetFirm()->controls->openBluetoothSettings(); }); };
+    m_bluetoothList.onResized = [this]{
+        if (mapped() && m_bluetoothExpanded)
+            refreshSize();
+    };
+
     // Closed: collapsed (and no more scans).
     onMappedChanged.subscribe(this, [this]{
         if (!mapped())
+        {
             setWiFiExpanded(false);
+            setBluetoothExpanded(false);
+        }
     });
 
     // Sliders.
@@ -353,6 +355,7 @@ void ControlPanel::openUnder(TopbarSurface *topbar, AKNode *anchor, const CZInpu
     GetFirm()->controls->refresh();
     setPowerOptionsVisible(false);
     setWiFiExpanded(false);
+    setBluetoothExpanded(false);
     setGrab(grab);
     updateStatus();
 
@@ -417,6 +420,10 @@ void ControlPanel::updateStatus() noexcept
 
     if (!c.wifiAvailable && m_wifiExpanded)
         setWiFiExpanded(false);
+
+    if (!c.bluetoothAvailable)
+        setBluetoothExpanded(false);
+
     m_bluetooth->setAvailable(c.bluetoothAvailable);
     m_bluetooth->setToggled(c.bluetoothEnabled);
     m_performance->setAvailable(c.performanceAvailable);
@@ -559,8 +566,8 @@ void ControlPanel::updateNowPlaying() noexcept
 
     if (shown)
     {
-        m_nowTitle.setText(ShortName(s.title.empty() ? s.identity : s.title, MaxNowPlayingChars));
-        m_nowArtist.setText(ShortName(s.artist.empty() ? (s.title.empty() ? "" : s.identity) : s.artist, MaxNowPlayingChars));
+        m_nowTitle.setText(ShortText(s.title.empty() ? s.identity : s.title, MaxNowPlayingChars));
+        m_nowArtist.setText(ShortText(s.artist.empty() ? (s.title.empty() ? "" : s.identity) : s.artist, MaxNowPlayingChars));
         m_nowArtist.setVisible(!m_nowArtist.text().empty());
         m_playPause.setIcon(s.playing ? "media-playback-pause-symbolic" : "media-playback-start-symbolic");
         m_previous.setOpacity(s.canPrevious ? 1.f : 0.35f);
@@ -625,6 +632,8 @@ void ControlPanel::setWiFiExpanded(bool expanded) noexcept
 
     if (expanded)
     {
+        setBluetoothExpanded(false); // One at a time: both open under the same row
+
         if (!m_wifiBackend)
         {
             m_wifiBackend = SVWiFi::GetOrMake();
@@ -647,7 +656,7 @@ void ControlPanel::setWiFiExpanded(bool expanded) noexcept
                     }
                 }
 
-                showWiFiMessage("Couldn't join \"" + ShortName(ssid) + "\".");
+                showWiFiMessage("Couldn't join \"" + ShortText(ssid, MaxSsidChars) + "\".");
             });
         }
 
@@ -661,6 +670,22 @@ void ControlPanel::setWiFiExpanded(bool expanded) noexcept
         m_scanTimer->stop();
         hidePassword();
     }
+
+    if (mapped())
+        refreshSize();
+}
+
+void ControlPanel::setBluetoothExpanded(bool expanded) noexcept
+{
+    if (m_bluetoothExpanded == expanded)
+        return;
+
+    m_bluetoothExpanded = expanded;
+    m_bluetooth->setExpanded(expanded);
+    m_bluetoothList.setVisible(expanded);
+
+    if (expanded)
+        setWiFiExpanded(false);
 
     if (mapped())
         refreshSize();
@@ -769,8 +794,8 @@ void ControlPanel::askPassword(const SVWiFiNetwork &network, bool wrong) noexcep
 {
     m_passwordNetwork = network;
     m_passwordLabel.setText(wrong ?
-        "Incorrect password for \"" + ShortName(network.ssid) + "\". Try again." :
-        "Enter the password for \"" + ShortName(network.ssid) + "\".");
+        "Incorrect password for \"" + ShortText(network.ssid, MaxSsidChars) + "\". Try again." :
+        "Enter the password for \"" + ShortText(network.ssid, MaxSsidChars) + "\".");
     m_password.setText("");
     m_joinButton.setEnabled(false);
     m_passwordBox.setVisible(true);
@@ -838,7 +863,7 @@ ControlPanel::NetworkRow::NetworkRow(AKNode *parent) noexcept :
 void ControlPanel::NetworkRow::set(const SVWiFiNetwork &n, bool active, bool connecting) noexcept
 {
     network = n;
-    m_name.setText(ShortName(n.ssid));
+    m_name.setText(ShortText(n.ssid, MaxSsidChars));
     m_signal.setStrength(n.strength);
     m_lock.setVisible(n.secured);
     m_check.setVisible(active);

@@ -23,7 +23,6 @@ extern char **environ;
 
 static constexpr const char *NM { "org.freedesktop.NetworkManager" };
 static constexpr const char *NMPath { "/org/freedesktop/NetworkManager" };
-static constexpr const char *BlueZ { "org.bluez" };
 static constexpr const char *Login1 { "org.freedesktop.login1" };
 static constexpr const char *SessionPath { "/org/freedesktop/login1/session/auto" };
 static constexpr const char *PPD { "org.freedesktop.UPower.PowerProfiles" };     // power-profiles-daemon ≥ 0.20 (and tuned-ppd)
@@ -63,10 +62,9 @@ static std::filesystem::path NightLightFile() noexcept
 Controls::Controls() noexcept
 {
     m_brightnessTimer = std::make_unique<CZTimer>([this](CZTimer*){ applyBrightness(); });
-    m_bluetoothRefresh = std::make_unique<CZTimer>([this](CZTimer*){ refreshBluetooth(); });
-    m_bluetoothRetry = std::make_unique<CZTimer>([this](CZTimer*){
-        if (!m_bluezAdapter.empty())
-            SetBoolProperty(m_system->bus(), BlueZ, m_bluezAdapter.c_str(), "org.bluez.Adapter1", "Powered", true);
+    m_bluetooth->onChanged.subscribe(this, [this]{
+        refreshBluetooth();
+        notify(); // Always: the tile may show what was asked, not what happened
     });
 
     // Lights (sysfs): the first backlight and keyboard backlight LED.
@@ -101,16 +99,6 @@ Controls::Controls() noexcept
                 return 0;
             }, nullptr, this);
 
-        sd_bus_match_signal_async(m_system->bus(), &m_bluezMatch, BlueZ, nullptr, "org.freedesktop.DBus.Properties", "PropertiesChanged",
-            [](sd_bus_message *, void *data, sd_bus_error *) -> int {
-                // Frequent while discovering (devices' signal strength): debounced.
-                auto *c { static_cast<Controls*>(data) };
-
-                if (!c->m_bluetoothRefresh->running())
-                    c->m_bluetoothRefresh->start(300);
-                return 0;
-            }, nullptr, this);
-
         // The power profile changed (here, by another app, or by the daemon itself).
         const auto ppdChanged = [](sd_bus_message *, void *data, sd_bus_error *) -> int {
             static_cast<Controls*>(data)->refreshPowerProfile();
@@ -139,7 +127,6 @@ Controls::~Controls() noexcept
 {
     stopNightLight(); // Restores the colors
     sd_bus_slot_unref(m_nmMatch);
-    sd_bus_slot_unref(m_bluezMatch);
     sd_bus_slot_unref(m_ppdMatch);
     sd_bus_slot_unref(m_ppdLegacyMatch);
 }
@@ -165,7 +152,7 @@ void Controls::initRfkill() noexcept
 
     if (fd < 0)
     {
-        Log(CZWarning, CZLN, "Can't open /dev/rfkill: Wi-Fi and Bluetooth radios can't be unblocked");
+        Log(CZWarning, CZLN, "Can't open /dev/rfkill: the Wi-Fi radio can't be unblocked");
         return;
     }
 
@@ -197,9 +184,7 @@ void Controls::readRfkill() noexcept
 
     wifiAvailable = std::any_of(m_radios.begin(), m_radios.end(), [](const auto &r){ return r.second.type == RFKILL_TYPE_WLAN; });
 
-    // The adapter may come and go with its radio.
     refreshWifi();
-    refreshBluetooth();
     notify();
 }
 
@@ -260,76 +245,14 @@ void Controls::setWifi(bool enabled) noexcept
 
 void Controls::refreshBluetooth() noexcept
 {
-    if (!m_system)
-        return;
-
-    // Coalesced: at most one probe running, and one more queued.
-    if (m_bluetoothBusy)
-    {
-        m_bluetoothAgain = true;
-        return;
-    }
-
-    m_bluetoothBusy = true;
-
-    m_worker.run([this](sd_bus *bus) -> std::function<void()> {
-        // The first adapter.
-        std::string adapter;
-        int powered { 0 };
-
-        for (int i = 0; bus && i < 4 && adapter.empty(); i++)
-        {
-            const std::string path { "/org/bluez/hci" + std::to_string(i) };
-
-            if (sd_bus_get_property_trivial(bus, BlueZ, path.c_str(), "org.bluez.Adapter1", "Powered", nullptr, 'b', &powered) >= 0)
-                adapter = path;
-        }
-
-        return [this, adapter, powered]{
-            m_bluetoothBusy = false;
-
-            const bool hasRadio { std::any_of(m_radios.begin(), m_radios.end(), [](const auto &r){ return r.second.type == RFKILL_TYPE_BLUETOOTH; }) };
-            const bool available { !adapter.empty() || hasRadio };
-            const bool on { !adapter.empty() && powered };
-            m_bluezAdapter = adapter;
-
-            if (available != bluetoothAvailable || on != bluetoothEnabled)
-            {
-                bluetoothAvailable = available;
-                bluetoothEnabled = on;
-                notify();
-            }
-
-            if (m_bluetoothAgain)
-            {
-                m_bluetoothAgain = false;
-                refreshBluetooth();
-            }
-        };
-    });
+    const SVBluetoothState &s { m_bluetooth->state() };
+    bluetoothAvailable = s.available;
+    bluetoothEnabled = s.enabled;
 }
 
 void Controls::setBluetooth(bool enabled) noexcept
 {
-    if (!m_system)
-        return;
-
-    if (enabled)
-    {
-        // A blocked radio hides the adapter: unblock it, then power it on once it's back.
-        const bool blocked { std::any_of(m_radios.begin(), m_radios.end(),
-            [](const auto &r){ return r.second.type == RFKILL_TYPE_BLUETOOTH && r.second.soft; }) };
-
-        if (blocked || m_bluezAdapter.empty())
-        {
-            rfkillBlock(RFKILL_TYPE_BLUETOOTH, false);
-            m_bluetoothRetry->start(800);
-            return;
-        }
-    }
-
-    if (!m_bluezAdapter.empty())
-        SetBoolProperty(m_system->bus(), BlueZ, m_bluezAdapter.c_str(), "org.bluez.Adapter1", "Powered", enabled);
+    m_bluetooth->setEnabled(enabled);
 }
 
 /* ---------------------------------------- Power profile ---------------------------------------- */
@@ -721,6 +644,14 @@ void Controls::openWiFiSettings() noexcept
 {
     if (!CZProcess::Find("cz-settings").empty())
         MApp::Get()->launch({ "cz-settings", "wifi" });
+    else
+        openSettings();
+}
+
+void Controls::openBluetoothSettings() noexcept
+{
+    if (!CZProcess::Find("cz-settings").empty())
+        MApp::Get()->launch({ "cz-settings", "bluetooth" });
     else
         openSettings();
 }
